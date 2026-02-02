@@ -1,0 +1,3365 @@
+<!doctype html>
+<html lang="id" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ultra Realistic Trading Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    body { box-sizing: border-box; }
+    * { font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
+    .mono { font-family: 'IBM Plex Mono', monospace; }
+    
+    @keyframes pulse-green {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4); }
+      50% { box-shadow: 0 0 20px 5px rgba(34, 197, 94, 0.2); }
+    }
+    @keyframes pulse-red {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+      50% { box-shadow: 0 0 20px 5px rgba(239, 68, 68, 0.2); }
+    }
+    .price-up { animation: pulse-green 1s ease-in-out; color: #22c55e; }
+    .price-down { animation: pulse-red 1s ease-in-out; color: #ef4444; }
+    
+    .chart-line {
+      stroke-dasharray: 1000;
+      stroke-dashoffset: 1000;
+      animation: draw 2s ease forwards;
+    }
+    @keyframes draw {
+      to { stroke-dashoffset: 0; }
+    }
+    
+    .glass {
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.1);
+    }
+    
+    .glass-strong {
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(24px);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+    }
+    
+    .gradient-border {
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      position: relative;
+    }
+    .gradient-border::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6, #ec4899);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      opacity: 0.5;
+    }
+    
+    .ticker-scroll {
+      animation: ticker 40s linear infinite;
+    }
+    @keyframes ticker {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in-up { animation: fadeInUp 0.5s ease-out; }
+    
+    @keyframes shimmer {
+      0% { background-position: -1000px 0; }
+      100% { background-position: 1000px 0; }
+    }
+    .skeleton {
+      background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+      background-size: 1000px 100%;
+      animation: shimmer 2s infinite;
+    }
+    
+    .order-book-row:hover {
+      background: rgba(59, 130, 246, 0.1);
+    }
+    
+    .candlestick {
+      transition: all 0.3s ease;
+    }
+    .candlestick:hover {
+      opacity: 0.8;
+      transform: scaleY(1.05);
+    }
+    
+    .market-session {
+      transition: all 0.3s ease;
+    }
+    .market-session.active {
+      background: rgba(34, 197, 94, 0.2);
+      border-color: #22c55e;
+    }
+    .market-session.closed {
+      background: rgba(100, 116, 139, 0.1);
+      border-color: #475569;
+    }
+    
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+    
+    .leverage-slider::-webkit-slider-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+    }
+    
+    @keyframes ping {
+      75%, 100% {
+        transform: scale(2);
+        opacity: 0;
+      }
+    }
+    .ping {
+      animation: ping 1s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  
+  <!-- ENHANCEMENT STYLES -->
+  <style>
+    @keyframes slideIn {
+      from { transform: translateX(400px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .notification-enter { animation: slideIn 0.3s ease-out; }
+    
+    @keyframes badge-pop {
+      0% { transform: scale(0) rotate(-180deg); opacity: 0; }
+      50% { transform: scale(1.2) rotate(10deg); }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .badge-animation { animation: badge-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    
+    .pulse-glow {
+      animation: pulse-glow 2s ease-in-out infinite;
+    }
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 10px rgba(59, 130, 246, 0.5); }
+      50% { box-shadow: 0 0 20px rgba(59, 130, 246, 0.8); }
+    }
+  </style>
+ </head>
+ <body class="h-full bg-gradient-to-br from-slate-950 via-blue-950 to-slate-950 text-white overflow-auto">
+  
+  <!-- ENHANCEMENT: News Alert Banner -->
+  <div id="news-banner" class="hidden fixed top-20 left-0 right-0 z-40 mx-4">
+    <div class="max-w-7xl mx-auto glass-strong rounded-2xl p-4 border-l-4 border-yellow-500 shadow-2xl">
+      <div class="flex items-center gap-4">
+        <div class="text-3xl">ðŸ“°</div>
+        <div class="flex-1">
+          <div class="font-bold text-yellow-400" id="news-title">BREAKING NEWS</div>
+          <div class="text-sm text-slate-300" id="news-content"></div>
+        </div>
+        <button onclick="closeNewsBanner()" class="text-slate-400 hover:text-white">âœ•</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ENHANCEMENT: Achievement Popup -->
+  <div id="achievement-popup" class="hidden fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-50">
+    <div class="glass-strong rounded-3xl p-8 border-4 border-yellow-500 shadow-2xl badge-animation max-w-md">
+      <div class="text-center">
+        <div class="text-6xl mb-4" id="achievement-icon">ðŸ†</div>
+        <div class="text-2xl font-bold text-yellow-400 mb-2" id="achievement-title">Achievement Unlocked!</div>
+        <div class="text-slate-300" id="achievement-desc"></div>
+        <button onclick="closeAchievement()" class="mt-6 px-6 py-2 bg-yellow-500 hover:bg-yellow-600 rounded-xl font-bold text-black">
+          Awesome!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ENHANCEMENT: Notification Container -->
+  <div id="notification-container" class="fixed top-24 right-4 z-50 space-y-2 max-w-sm"></div>
+
+  <!-- ENHANCEMENT: Price Alert Modal -->
+  <div id="alert-modal" class="hidden fixed inset-0 bg-black/90 backdrop-blur-md z-50 flex items-center justify-center p-4">
+    <div class="glass-strong rounded-3xl p-6 w-full max-w-md">
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="text-xl font-bold">Set Price Alert ðŸ””</h3>
+        <button onclick="closeAlertModal()" class="w-10 h-10 rounded-xl glass hover:bg-slate-700 flex items-center justify-center">âœ•</button>
+      </div>
+      <div class="space-y-4">
+        <div>
+          <label class="text-sm text-slate-400 block mb-2">Asset</label>
+          <select id="alert-asset" class="w-full bg-slate-800 rounded-xl px-4 py-3">
+            <option value="">Select asset...</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-sm text-slate-400 block mb-2">Alert When Price</label>
+          <select id="alert-condition" class="w-full bg-slate-800 rounded-xl px-4 py-3">
+            <option value="above">Goes Above</option>
+            <option value="below">Goes Below</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-sm text-slate-400 block mb-2">Target Price</label>
+          <input type="number" id="alert-price" class="w-full bg-slate-800 rounded-xl px-4 py-3 mono" step="0.01">
+        </div>
+        <button onclick="addPriceAlert()" class="w-full bg-blue-600 hover:bg-blue-700 rounded-xl py-3 font-bold">
+          Create Alert
+        </button>
+      </div>
+    </div>
+  </div>
+  
+  <div id="app" class="min-h-full"><!-- Live Ticker Bar -->
+   <div class="bg-slate-900/90 backdrop-blur-xl border-b border-slate-800/50 overflow-hidden">
+    <div class="ticker-scroll flex items-center py-2.5 whitespace-nowrap">
+     <div id="ticker-content" class="flex items-center gap-8 px-4"></div>
+     <div id="ticker-content-copy" class="flex items-center gap-8 px-4"></div>
+    </div>
+   </div><!-- Header -->
+   <header class="glass-strong sticky top-0 z-50 border-b border-slate-800/50">
+    <div class="max-w-7xl mx-auto px-4 py-4">
+     <div class="flex items-center justify-between">
+      <div class="flex items-center gap-4">
+       <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+        </svg>
+       </div>
+       <div>
+        <h1 id="game-title" class="text-xl font-bold bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400 bg-clip-text text-transparent">Virtual Investment</h1>
+        <p id="welcome-text" class="text-xs text-slate-400">Real-Time Paper Trading</p>
+       </div>
+      </div>
+      <div class="flex items-center gap-3">
+       <!-- ENHANCEMENT: Save/Load Buttons -->
+       <button onclick="saveGameState()" class="glass rounded-xl px-3 py-2 hover:bg-slate-700 transition cursor-pointer hidden md:flex items-center gap-2" title="Save Game">
+        <span class="text-lg">ðŸ’¾</span>
+        <span class="text-xs">Save</span>
+       </button>
+       <button onclick="loadGameState()" class="glass rounded-xl px-3 py-2 hover:bg-slate-700 transition cursor-pointer hidden md:flex items-center gap-2" title="Load Game">
+        <span class="text-lg">ðŸ“‚</span>
+        <span class="text-xs">Load</span>
+       </button>
+       <!-- ENHANCEMENT: Sound Toggle -->
+       <button onclick="toggleSound()" class="glass rounded-xl px-3 py-2 hover:bg-slate-700 transition cursor-pointer">
+        <span id="sound-icon" class="text-lg">ðŸ”Š</span>
+       </button>
+       <!-- Market Status -->
+       <div class="glass rounded-xl px-3 py-2 flex items-center gap-2">
+        <div class="relative">
+         <div id="market-status-dot" class="w-2 h-2 rounded-full bg-emerald-500"></div>
+         <div class="absolute inset-0 w-2 h-2 rounded-full bg-emerald-500 ping"></div>
+        </div><span id="market-status-text" class="text-xs font-medium text-emerald-400">LIVE</span>
+       </div><!-- Market Session -->
+       <div class="glass rounded-xl px-3 py-2 hidden md:block">
+        <div class="text-xs text-slate-400">
+         Session
+        </div>
+        <div id="current-session" class="text-xs font-bold text-blue-400">
+         US Market
+        </div>
+       </div><!-- Balance Display -->
+       <div class="glass rounded-xl px-4 py-2">
+        <div class="text-xs text-slate-400">
+         Cash Balance
+        </div>
+        <div id="balance-display" class="mono text-lg font-bold text-emerald-400">
+         R$ 10,000,000
+        </div>
+       </div><!-- Level & XP -->
+       <div class="glass rounded-xl px-4 py-2 hidden md:block">
+        <div class="flex items-center gap-2">
+         <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center font-bold shadow-lg" id="player-level">
+          1
+         </div>
+         <div>
+          <div class="text-xs text-slate-400">
+           Level <span id="xp-text">0/1000 XP</span>
+          </div>
+          <div class="w-24 h-2 bg-slate-700 rounded-full overflow-hidden">
+           <div id="xp-bar" class="h-full bg-gradient-to-r from-amber-500 to-orange-500 transition-all duration-500" style="width: 0%"></div>
+          </div>
+         </div>
+        </div>
+       </div>
+      </div>
+     </div>
+    </div>
+   </header><!-- Main Content -->
+   <main class="max-w-7xl mx-auto px-4 py-6"><!-- Trading Sessions -->
+    <div class="grid grid-cols-3 gap-3 mb-6">
+     <div id="session-asia" class="market-session glass rounded-xl p-3 border-2 transition">
+      <div class="flex items-center justify-between mb-2"><span class="text-sm font-bold">ðŸŒ Asia</span> <span class="session-status text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-300">Closed</span>
+      </div>
+      <div class="text-xs text-slate-400">
+       22:00 - 07:00 UTC
+      </div>
+     </div>
+     <div id="session-europe" class="market-session glass rounded-xl p-3 border-2 transition">
+      <div class="flex items-center justify-between mb-2"><span class="text-sm font-bold">ðŸŒ Europe</span> <span class="session-status text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-300">Closed</span>
+      </div>
+      <div class="text-xs text-slate-400">
+       07:00 - 15:30 UTC
+      </div>
+     </div>
+     <div id="session-us" class="market-session glass rounded-xl p-3 border-2 transition active">
+      <div class="flex items-center justify-between mb-2"><span class="text-sm font-bold">ðŸ‡ºðŸ‡¸ US</span> <span class="session-status text-xs px-2 py-0.5 rounded-full bg-emerald-500 text-white">Open</span>
+      </div>
+      <div class="text-xs text-slate-400">
+       13:30 - 20:00 UTC
+      </div>
+     </div>
+    </div><!-- Stats Dashboard -->
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+     <div class="gradient-border rounded-2xl p-4 fade-in-up">
+      <div class="flex items-center gap-3">
+       <div class="w-11 h-11 rounded-xl bg-emerald-500/20 flex items-center justify-center">
+        <svg class="w-6 h-6 text-emerald-400" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+       </div>
+       <div>
+        <div class="text-xs text-slate-400">
+         Portfolio
+        </div>
+        <div id="portfolio-value" class="mono text-sm font-bold text-emerald-400">
+         R$ 0
+        </div>
+       </div>
+      </div>
+     </div>
+     <div class="gradient-border rounded-2xl p-4 fade-in-up" style="animation-delay: 0.1s">
+      <div class="flex items-center gap-3">
+       <div class="w-11 h-11 rounded-xl bg-blue-500/20 flex items-center justify-center">
+        <svg class="w-6 h-6 text-blue-400" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+        </svg>
+       </div>
+       <div>
+        <div class="text-xs text-slate-400">
+         Total P/L
+        </div>
+        <div id="total-pl" class="mono text-sm font-bold">
+         R$ 0
+        </div>
+       </div>
+      </div>
+     </div>
+     <div class="gradient-border rounded-2xl p-4 fade-in-up" style="animation-delay: 0.2s">
+      <div class="flex items-center gap-3">
+       <div class="w-11 h-11 rounded-xl bg-purple-500/20 flex items-center justify-center">
+        <svg class="w-6 h-6 text-purple-400" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+        </svg>
+       </div>
+       <div>
+        <div class="text-xs text-slate-400">
+         Trades
+        </div>
+        <div id="total-trades" class="mono text-sm font-bold text-purple-400">
+         0
+        </div>
+       </div>
+      </div>
+     </div>
+     <div class="gradient-border rounded-2xl p-4 fade-in-up" style="animation-delay: 0.3s">
+      <div class="flex items-center gap-3">
+       <div class="w-11 h-11 rounded-xl bg-pink-500/20 flex items-center justify-center">
+        <svg class="w-6 h-6 text-pink-400" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+        </svg>
+       </div>
+       <div>
+        <div class="text-xs text-slate-400">
+         Win Rate
+        </div>
+        <div id="win-rate" class="mono text-sm font-bold text-pink-400">
+         0%
+        </div>
+       </div>
+      </div>
+     </div>
+     <div class="gradient-border rounded-2xl p-4 fade-in-up" style="animation-delay: 0.4s">
+      <div class="flex items-center gap-3">
+       <div class="w-11 h-11 rounded-xl bg-cyan-500/20 flex items-center justify-center">
+        <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
+        </svg>
+       </div>
+       <div>
+        <div class="text-xs text-slate-400">
+         Net Worth
+        </div>
+        <div id="net-worth" class="mono text-sm font-bold text-cyan-400">
+         R$ 10M
+        </div>
+       </div>
+      </div>
+     </div>
+    </div><!-- Navigation Tabs -->
+    <div class="flex gap-2 mb-6 overflow-x-auto pb-2"><button onclick="switchTab('market')" id="tab-market" class="tab-btn px-5 py-2.5 rounded-xl font-semibold text-sm whitespace-nowrap bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg"> ðŸ“Š Markets </button> <button onclick="switchTab('advanced')" id="tab-advanced" class="tab-btn px-5 py-2.5 rounded-xl font-semibold text-sm whitespace-nowrap glass text-slate-300 hover:bg-slate-800/50"> ðŸ“ˆ Advanced Trading </button> <button onclick="switchTab('portfolio')" id="tab-portfolio" class="tab-btn px-5 py-2.5 rounded-xl font-semibold text-sm whitespace-nowrap glass text-slate-300 hover:bg-slate-800/50"> ðŸ’¼ Portfolio </button> <button onclick="switchTab('orderbook')" id="tab-orderbook" class="tab-btn px-5 py-2.5 rounded-xl font-semibold text-sm whitespace-nowrap glass text-slate-300 hover:bg-slate-800/50"> ðŸ“‹ Order Book </button> <button onclick="switchTab('leaderboard')" id="tab-leaderboard" class="tab-btn px-5 py-2.5 rounded-xl font-semibold text-sm whitespace-nowrap glass text-slate-300 hover:bg-slate-800/50"> ðŸ† Leaderboard </button> <button onclick="switchTab('learn')" id="tab-learn" class="tab-btn px-5 py-2.5 rounded-xl font-semibold text-sm whitespace-nowrap glass text-slate-300 hover:bg-slate-800/50"> ðŸ“š Academy </button>
+    </div><!-- Market Tab -->
+    <div id="panel-market" class="tab-panel"><!-- Market Overview -->
+     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+      <div class="glass-strong rounded-2xl p-4">
+       <div class="flex items-center justify-between mb-3"><span class="text-sm font-medium text-slate-400">Market Sentiment</span> <span id="market-sentiment-emoji" class="text-2xl">ðŸ˜</span>
+       </div>
+       <div class="h-2 bg-slate-800 rounded-full overflow-hidden mb-2">
+        <div id="sentiment-bar" class="h-full bg-gradient-to-r from-red-500 via-yellow-500 to-green-500 transition-all duration-1000" style="width: 50%"></div>
+       </div>
+       <div class="flex justify-between text-xs text-slate-500"><span>Bearish</span> <span id="sentiment-text">Neutral</span> <span>Bullish</span>
+       </div>
+      </div>
+      <div class="glass-strong rounded-2xl p-4">
+       <div class="text-sm font-medium text-slate-400 mb-3">
+        Fear &amp; Greed Index
+       </div>
+       <div class="flex items-end gap-2">
+        <div id="fear-greed-value" class="text-4xl font-bold mono text-amber-400">
+         50
+        </div>
+        <div class="mb-2">
+         <div class="text-xs text-slate-400">
+          Index
+         </div>
+         <div id="fear-greed-label" class="text-sm font-medium text-amber-400">
+          Neutral
+         </div>
+        </div>
+       </div>
+      </div>
+      <div class="glass-strong rounded-2xl p-4">
+       <div class="text-sm font-medium text-slate-400 mb-3">
+        Market Volatility
+       </div>
+       <div class="flex items-end gap-2">
+        <div id="volatility-status" class="text-2xl font-bold mono text-blue-400">
+         NORMAL
+        </div>
+        <div class="mb-2">
+         <div id="volatility-indicator" class="text-3xl">
+          ðŸ“ŠðŸ“ˆ
+         </div>
+        </div>
+       </div>
+       <div id="volatility-desc" class="text-xs text-slate-400 mt-1">
+        Standard market conditions
+       </div>
+      </div>
+     </div><!-- Asset Type Filter -->
+     <div class="flex gap-2 mb-4 overflow-x-auto"><button onclick="filterAssets('all')" class="asset-filter px-4 py-2 rounded-xl text-sm font-semibold bg-blue-600 text-white shadow-lg" data-type="all">All Assets</button> <button onclick="filterAssets('stock')" class="asset-filter px-4 py-2 rounded-xl text-sm font-semibold glass text-slate-300" data-type="stock">ðŸ¢ Stocks</button> <button onclick="filterAssets('crypto')" class="asset-filter px-4 py-2 rounded-xl text-sm font-semibold glass text-slate-300" data-type="crypto">ðŸª™ Crypto</button> <button onclick="filterAssets('realestate')" class="asset-filter px-4 py-2 rounded-xl text-sm font-semibold glass text-slate-300" data-type="realestate">ðŸ  Real Estate</button> <button onclick="filterAssets('startup')" class="asset-filter px-4 py-2 rounded-xl text-sm font-semibold glass text-slate-300" data-type="startup">ðŸš€ Startups</button>
+     </div><!-- Asset Grid -->
+     <div id="asset-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"><!-- Assets will be populated here -->
+     </div>
+    </div><!-- Advanced Trading Tab -->
+    <div id="panel-advanced" class="tab-panel hidden">
+     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6"><!-- Leverage Trading -->
+      <div class="glass-strong rounded-2xl p-6">
+       <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center"><span class="text-xl">âš¡</span>
+        </div>
+        <div>
+         <h3 class="font-bold text-lg">Leverage Trading</h3>
+         <p class="text-xs text-slate-400">Amplify your positions (High Risk)</p>
+        </div>
+       </div>
+       <div class="space-y-4">
+        <div><label class="text-sm text-slate-400 mb-2 block">Leverage Amount</label> <input type="range" min="1" max="10" value="1" step="1" id="leverage-slider" class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer leverage-slider" oninput="updateLeverageDisplay(this.value)">
+         <div class="flex justify-between mt-2"><span class="text-xs text-slate-500">1x</span> <span id="leverage-display" class="text-sm font-bold text-orange-400">1x Leverage</span> <span class="text-xs text-slate-500">10x</span>
+         </div>
+        </div>
+        <div class="glass rounded-xl p-4 border border-orange-500/30">
+         <div class="flex items-center gap-2 mb-2">
+          <svg class="w-5 h-5 text-orange-400" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg><span class="text-sm font-medium text-orange-400">High Risk Mode</span>
+         </div>
+         <p class="text-xs text-slate-400">Leverage can multiply both gains and losses. Use with caution.</p>
+        </div><button class="w-full py-3 rounded-xl font-bold bg-gradient-to-r from-orange-500 to-red-600 hover:from-orange-600 hover:to-red-700 transition"> Enable Leverage Trading </button>
+       </div>
+      </div><!-- Short Selling -->
+      <div class="glass-strong rounded-2xl p-6">
+       <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-500 to-pink-600 flex items-center justify-center"><span class="text-xl">ðŸ“‰</span>
+        </div>
+        <div>
+         <h3 class="font-bold text-lg">Short Selling</h3>
+         <p class="text-xs text-slate-400">Profit from price drops</p>
+        </div>
+       </div>
+       <div class="space-y-4">
+        <div class="glass rounded-xl p-4">
+         <div class="text-sm text-slate-400 mb-2">
+          How Short Selling Works:
+         </div>
+         <ol class="text-xs text-slate-300 space-y-1">
+          <li>1. Borrow shares and sell at current price</li>
+          <li>2. Wait for price to drop</li>
+          <li>3. Buy back at lower price</li>
+          <li>4. Return shares and keep the difference</li>
+         </ol>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+         <div class="glass rounded-xl p-3 text-center">
+          <div class="text-xs text-slate-400">
+           Active Shorts
+          </div>
+          <div class="text-2xl font-bold mono text-red-400">
+           0
+          </div>
+         </div>
+         <div class="glass rounded-xl p-3 text-center">
+          <div class="text-xs text-slate-400">
+           Short P/L
+          </div>
+          <div class="text-2xl font-bold mono">
+           R$ 0
+          </div>
+         </div>
+        </div><button class="w-full py-3 rounded-xl font-bold bg-gradient-to-r from-red-500 to-pink-600 hover:from-red-600 hover:to-pink-700 transition" onclick="showNotification('ðŸ”“ Short selling unlocked at Level 5!', 'info')"> ðŸ”’ Unlock at Level 5 </button>
+       </div>
+      </div><!-- Stop Loss & Take Profit -->
+      <div class="glass-strong rounded-2xl p-6">
+       <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center"><span class="text-xl">ðŸŽ¯</span>
+        </div>
+        <div>
+         <h3 class="font-bold text-lg">Auto Orders</h3>
+         <p class="text-xs text-slate-400">Stop Loss &amp; Take Profit</p>
+        </div>
+       </div>
+       <div class="space-y-4">
+        <div><label class="text-sm text-slate-400 mb-2 block">Stop Loss (-15%)</label>
+         <div class="flex gap-2"><input type="number" placeholder="Price trigger" class="flex-1 glass rounded-xl px-4 py-2 text-sm"> <button class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 font-medium text-sm">Set</button>
+         </div>
+        </div>
+        <div><label class="text-sm text-slate-400 mb-2 block">Take Profit (+20%)</label>
+         <div class="flex gap-2"><input type="number" placeholder="Price trigger" class="flex-1 glass rounded-xl px-4 py-2 text-sm"> <button class="px-4 py-2 rounded-xl bg-green-600 hover:bg-green-700 font-medium text-sm">Set</button>
+         </div>
+        </div>
+        <div class="glass rounded-xl p-3">
+         <div class="text-xs text-slate-400 mb-2">
+          Active Auto Orders
+         </div>
+         <div class="text-center text-slate-500 py-2">
+          No active orders
+         </div>
+        </div>
+       </div>
+      </div><!-- Options Trading -->
+      <div class="glass-strong rounded-2xl p-6">
+       <div class="flex items-center gap-3 mb-4">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-violet-600 flex items-center justify-center"><span class="text-xl">ðŸŽ²</span>
+        </div>
+        <div>
+         <h3 class="font-bold text-lg">Options Trading</h3>
+         <p class="text-xs text-slate-400">Calls &amp; Puts (Coming Soon)</p>
+        </div>
+       </div>
+       <div class="space-y-4">
+        <div class="glass rounded-xl p-4 border border-purple-500/30">
+         <div class="text-sm font-medium text-purple-400 mb-2">
+          Premium Feature
+         </div>
+         <p class="text-xs text-slate-400">Trade options contracts with calls and puts. Unlock at Level 10.</p>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+         <div class="glass rounded-xl p-3 text-center opacity-50">
+          <div class="text-xs text-slate-400">
+           Call Options
+          </div>
+          <div class="text-xl font-bold text-green-400">
+           ðŸ”’
+          </div>
+         </div>
+         <div class="glass rounded-xl p-3 text-center opacity-50">
+          <div class="text-xs text-slate-400">
+           Put Options
+          </div>
+          <div class="text-xl font-bold text-red-400">
+           ðŸ”’
+          </div>
+         </div>
+        </div><button class="w-full py-3 rounded-xl font-bold bg-gradient-to-r from-purple-500 to-violet-600 hover:from-purple-600 hover:to-violet-700 transition opacity-50 cursor-not-allowed"> ðŸ”’ Unlock at Level 10 </button>
+       </div>
+      </div>
+     </div>
+    </div><!-- Portfolio Tab -->
+    <div id="panel-portfolio" class="tab-panel hidden">
+     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+      <div class="glass-strong rounded-2xl p-4">
+       <div class="text-sm text-slate-400 mb-1">
+        Portfolio Allocation
+       </div>
+       <canvas id="allocation-chart" width="200" height="200"></canvas>
+      </div>
+      <div class="lg:col-span-2 glass-strong rounded-2xl p-4">
+       <div class="text-sm text-slate-400 mb-3">
+        Performance Chart (7 Days)
+       </div>
+       <canvas id="performance-chart" width="600" height="200"></canvas>
+      </div>
+     </div>
+     <div class="glass-strong rounded-2xl p-6 mb-6">
+      <h3 class="font-bold text-lg mb-4">ðŸ“Š Your Holdings</h3>
+      <div id="holdings-list" class="space-y-3">
+       <div class="text-center text-slate-400 py-8">
+        <div class="text-4xl mb-2">
+         ðŸ“­
+        </div>
+        <p>No holdings yet. Start trading!</p>
+       </div>
+      </div>
+     </div><!-- Trade History -->
+     <div class="glass-strong rounded-2xl p-6">
+      <h3 class="font-bold text-lg mb-4">ðŸ“œ Trade History</h3>
+      <div id="trade-history" class="space-y-2 max-h-96 overflow-y-auto">
+       <div class="text-center text-slate-400 py-4">
+        <p>No trades yet</p>
+       </div>
+      </div>
+     </div>
+     
+     <!-- ENHANCEMENT: Achievements Section -->
+     <div class="glass-strong rounded-2xl p-6 mt-6">
+      <h3 class="font-bold text-lg mb-4">ðŸ† Achievements</h3>
+      <div id="achievements-grid" class="grid grid-cols-3 md:grid-cols-5 gap-3"></div>
+     </div>
+     
+     <!-- ENHANCEMENT: Price Alerts Section -->
+     <div class="glass-strong rounded-2xl p-6 mt-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-lg">ðŸ”” Price Alerts</h3>
+        <button onclick="openAlertModal()" class="text-blue-400 hover:text-blue-300 text-sm font-medium">+ Add Alert</button>
+      </div>
+      <div id="price-alerts-list" class="space-y-2">
+        <div class="text-center text-slate-400 py-4 text-sm">No alerts set</div>
+      </div>
+     </div>
+     
+     <!-- ENHANCEMENT: Settings Section -->
+     <div class="glass-strong rounded-2xl p-6 mt-6">
+      <h3 class="font-bold text-lg mb-4">âš™ï¸ Settings & Data</h3>
+      <div class="space-y-3">
+        <button onclick="saveGameState()" class="w-full glass hover:bg-slate-700 rounded-xl px-4 py-3 flex items-center justify-between transition">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">ðŸ’¾</span>
+            <div class="text-left">
+              <div class="font-medium">Save Game</div>
+              <div class="text-xs text-slate-400">Manual save to browser storage</div>
+            </div>
+          </div>
+          <span class="text-slate-400">â†’</span>
+        </button>
+        
+        <button onclick="loadGameState()" class="w-full glass hover:bg-slate-700 rounded-xl px-4 py-3 flex items-center justify-between transition">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">ðŸ“‚</span>
+            <div class="text-left">
+              <div class="font-medium">Load Game</div>
+              <div class="text-xs text-slate-400">Restore from last save</div>
+            </div>
+          </div>
+          <span class="text-slate-400">â†’</span>
+        </button>
+        
+        <button onclick="exportSaveData()" class="w-full glass hover:bg-slate-700 rounded-xl px-4 py-3 flex items-center justify-between transition">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">ðŸ“¥</span>
+            <div class="text-left">
+              <div class="font-medium">Export Save</div>
+              <div class="text-xs text-slate-400">Download save file (.json)</div>
+            </div>
+          </div>
+          <span class="text-slate-400">â†’</span>
+        </button>
+        
+        <label class="w-full glass hover:bg-slate-700 rounded-xl px-4 py-3 flex items-center justify-between transition cursor-pointer">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">ðŸ“¤</span>
+            <div class="text-left">
+              <div class="font-medium">Import Save</div>
+              <div class="text-xs text-slate-400">Upload save file (.json)</div>
+            </div>
+          </div>
+          <span class="text-slate-400">â†’</span>
+          <input type="file" accept=".json" onchange="importSaveData(this)" class="hidden">
+        </label>
+        
+        <button onclick="resetGameState()" class="w-full glass hover:bg-red-900/50 rounded-xl px-4 py-3 flex items-center justify-between transition border border-red-500/30">
+          <div class="flex items-center gap-3">
+            <span class="text-2xl">ðŸ”„</span>
+            <div class="text-left">
+              <div class="font-medium text-red-400">Reset All Data</div>
+              <div class="text-xs text-slate-400">Delete everything and start fresh</div>
+            </div>
+          </div>
+          <span class="text-red-400">âš </span>
+        </button>
+        
+        <div class="text-xs text-slate-500 text-center mt-4">
+          Auto-save: Every 60 seconds â€¢ Save on exit
+        </div>
+      </div>
+     </div>
+     
+    </div><!-- Order Book Tab -->
+    <div id="panel-orderbook" class="tab-panel hidden">
+     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6"><!-- Live Order Book -->
+      <div class="glass-strong rounded-2xl p-6">
+       <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-lg">ðŸ“‹ Live Order Book</h3><select id="orderbook-asset" class="glass rounded-lg px-3 py-1.5 text-sm" onchange="updateOrderBook()"> <option value="BTC">BTC/USD</option> <option value="ETH">ETH/USD</option> <option value="AAPL">AAPL</option> <option value="TSLA">TSLA</option> </select>
+       </div><!-- Asks (Sell Orders) -->
+       <div class="mb-4">
+        <div class="text-xs text-slate-400 mb-2 flex justify-between px-2"><span>Price</span> <span>Amount</span> <span>Total</span>
+        </div>
+        <div id="asks-list" class="space-y-1"><!-- Populated by JS -->
+        </div>
+       </div><!-- Spread -->
+       <div class="glass rounded-xl p-3 my-3 text-center">
+        <div class="text-xs text-slate-400">
+         Spread
+        </div>
+        <div id="spread-value" class="mono font-bold text-amber-400">
+         R$ 0.50
+        </div>
+       </div><!-- Bids (Buy Orders) -->
+       <div>
+        <div id="bids-list" class="space-y-1"><!-- Populated by JS -->
+        </div>
+       </div>
+      </div><!-- Market Depth Chart -->
+      <div class="glass-strong rounded-2xl p-6">
+       <h3 class="font-bold text-lg mb-4">ðŸ“Š Market Depth</h3>
+       <canvas id="depth-chart" width="500" height="400"></canvas>
+       <div class="mt-6 space-y-3">
+        <div class="glass rounded-xl p-4">
+         <div class="flex items-center justify-between mb-2"><span class="text-sm text-slate-400">Buy Pressure</span> <span class="text-sm font-bold text-green-400" id="buy-pressure">52%</span>
+         </div>
+         <div class="h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div id="buy-pressure-bar" class="h-full bg-green-500" style="width: 52%"></div>
+         </div>
+        </div>
+        <div class="glass rounded-xl p-4">
+         <div class="flex items-center justify-between mb-2"><span class="text-sm text-slate-400">Sell Pressure</span> <span class="text-sm font-bold text-red-400" id="sell-pressure">48%</span>
+         </div>
+         <div class="h-2 bg-slate-800 rounded-full overflow-hidden">
+          <div id="sell-pressure-bar" class="h-full bg-red-500" style="width: 48%"></div>
+         </div>
+        </div>
+       </div>
+      </div>
+     </div>
+    </div><!-- Leaderboard Tab -->
+    <div id="panel-leaderboard" class="tab-panel hidden">
+     <div class="glass-strong rounded-2xl p-6">
+      <div class="flex items-center justify-between mb-6">
+       <h3 class="font-bold text-xl">ðŸ† Global Rankings</h3><select class="glass rounded-xl px-4 py-2 text-sm font-medium" onchange="changeLeaderboardPeriod(this.value)"> <option value="daily">Today</option> <option value="weekly">This Week</option> <option value="monthly">This Month</option> <option value="alltime">All Time</option> </select>
+      </div><!-- Top 3 Podium -->
+      <div class="grid grid-cols-3 gap-4 mb-8">
+       <div class="text-center" style="margin-top: 40px;">
+        <div class="w-20 h-20 rounded-2xl bg-slate-700 flex items-center justify-center text-3xl mx-auto mb-2">
+         ðŸ¥ˆ
+        </div>
+        <div class="glass rounded-xl p-3">
+         <div class="font-bold">
+          WallStreetWolf
+         </div>
+         <div class="text-xs text-slate-400">
+          R$ 38.4M
+         </div>
+         <div class="text-xs text-emerald-400">
+          +285%
+         </div>
+        </div>
+       </div>
+       <div class="text-center">
+        <div class="w-24 h-24 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-4xl mx-auto mb-2 shadow-xl">
+         ðŸ‘‘
+        </div>
+        <div class="glass rounded-xl p-3 border-2 border-amber-500/50">
+         <div class="font-bold text-amber-400">
+          KingRifkyâ˜ ï¸
+         </div>
+         <div class="text-xs text-slate-400">
+          R$ 45.8M
+         </div>
+         <div class="text-xs text-emerald-400">
+          +358%
+         </div>
+        </div>
+       </div>
+       <div class="text-center" style="margin-top: 60px;">
+        <div class="w-16 h-16 rounded-2xl bg-slate-700 flex items-center justify-center text-2xl mx-auto mb-2">
+         ðŸ¥‰
+        </div>
+        <div class="glass rounded-xl p-3">
+         <div class="font-bold">
+          DiamondHands
+         </div>
+         <div class="text-xs text-slate-400">
+          R$ 31.2M
+         </div>
+         <div class="text-xs text-emerald-400">
+          +212%
+         </div>
+        </div>
+       </div>
+      </div>
+      <div id="leaderboard-list" class="space-y-2"><!-- Generated leaderboard -->
+      </div>
+     </div>
+    </div><!-- Learn Tab -->
+    <div id="panel-learn" class="tab-panel hidden">
+     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="glass-strong rounded-2xl p-6 cursor-pointer hover:bg-slate-800/50 transition" onclick="openLesson('basics')">
+       <div class="flex items-center gap-3 mb-4">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center text-3xl shadow-lg">
+         ðŸ“ˆ
+        </div>
+        <div>
+         <h4 class="font-bold text-lg">Investment Basics</h4>
+         <p class="text-sm text-slate-400">Start your journey here</p>
+        </div>
+       </div>
+       <div class="space-y-2 mb-4">
+        <div class="flex items-center gap-2 text-sm text-slate-300"><span class="text-green-400">âœ“</span> Understanding Markets
+        </div>
+        <div class="flex items-center gap-2 text-sm text-slate-300"><span class="text-green-400">âœ“</span> Risk vs Reward
+        </div>
+        <div class="flex items-center gap-2 text-sm text-slate-500"><span>â—‹</span> Diversification
+        </div>
+       </div>
+       <div class="flex items-center gap-2">
+        <div class="flex-1 h-2 bg-slate-700 rounded-full overflow-hidden">
+         <div class="h-full bg-gradient-to-r from-green-500 to-emerald-600" style="width: 40%"></div>
+        </div><span class="text-xs text-slate-400 mono">2/5</span>
+       </div>
+      </div>
+      <div class="glass-strong rounded-2xl p-6 cursor-pointer hover:bg-slate-800/50 transition" onclick="openLesson('technical')">
+       <div class="flex items-center gap-3 mb-4">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-600 flex items-center justify-center text-3xl shadow-lg">
+         ðŸ“Š
+        </div>
+        <div>
+         <h4 class="font-bold text-lg">Technical Analysis</h4>
+         <p class="text-sm text-slate-400">Read the charts</p>
+        </div>
+       </div>
+       <div class="space-y-2 mb-4">
+        <div class="flex items-center gap-2 text-sm text-slate-500"><span>ðŸ“˜</span> Candlestick Patterns
+        </div>
+        <div class="flex items-center gap-2 text-sm text-slate-500"><span>â—‹</span> Support &amp; Resistance
+        </div>
+        <div class="flex items-center gap-2 text-sm text-slate-500"><span>â—‹</span> Moving Averages
+        </div>
+       </div>
+       <div class="flex items-center gap-2">
+        <div class="flex-1 h-2 bg-slate-700 rounded-full overflow-hidden">
+         <div class="h-full bg-gradient-to-r from-blue-500 to-cyan-600" style="width: 0%"></div>
+        </div><span class="text-xs text-slate-400 mono">0/8</span>
+       </div>
+      </div>
+      <div class="glass-strong rounded-2xl p-6 cursor-pointer hover:bg-slate-800/50 transition" onclick="openLesson('fundamental')">
+       <div class="flex items-center gap-3 mb-4">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-500 to-violet-600 flex items-center justify-center text-3xl shadow-lg">
+         ðŸ”
+        </div>
+        <div>
+         <h4 class="font-bold text-lg">Fundamental Analysis</h4>
+         <p class="text-sm text-slate-400">Company valuation</p>
+        </div>
+       </div>
+       <div class="space-y-2 mb-4">
+        <div class="flex items-center gap-2 text-sm text-slate-500"><span>â—‹</span> Financial Statements
+        </div>
+        <div class="flex items-center gap-2 text-sm text-slate-500"><span>â—‹</span> P/E Ratio
+        </div>
+        <div class="flex items-center gap-2 text-sm text-slate-500"><span>â—‹</span> Market Cap
+        </div>
+       </div>
+       <div class="flex items-center gap-2">
+        <div class="flex-1 h-2 bg-slate-700 rounded-full overflow-hidden">
+         <div class="h-full bg-gradient-to-r from-purple-500 to-violet-600" style="width: 0%"></div>
+        </div><span class="text-xs text-slate-400 mono">0/6</span>
+       </div>
+      </div>
+      <div class="glass-strong rounded-2xl p-6 cursor-pointer hover:bg-slate-800/50 transition" onclick="openLesson('risk')">
+       <div class="flex items-center gap-3 mb-4">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center text-3xl shadow-lg">
+         âš ï¸
+        </div>
+        <div>
+         <h4 class="font-bold text-lg">Risk Management</h4>
+         <p class="text-sm text-slate-400">Protect your capital</p>
+        </div>
+       </div>
+       <div class="space-y-2 mb-4">
+        <div class="flex items-center gap-2 text-sm text-slate-500"><span>â—‹</span> Position Sizing
+        </div>
+        <div class="flex items-center gap-2 text-sm text-slate-500"><span>â—‹</span> Stop Loss Orders
+        </div>
+        <div class="flex items-center gap-2 text-sm text-slate-500"><span>â—‹</span> Portfolio Balance
+        </div>
+       </div>
+       <div class="flex items-center gap-2">
+        <div class="flex-1 h-2 bg-slate-700 rounded-full overflow-hidden">
+         <div class="h-full bg-gradient-to-r from-orange-500 to-red-600" style="width: 0%"></div>
+        </div><span class="text-xs text-slate-400 mono">0/4</span>
+       </div>
+      </div>
+     </div>
+    </div>
+   </main><!-- Enhanced Trade Modal -->
+   <div id="trade-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="glass-strong rounded-3xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+     <div class="flex items-center justify-between mb-6">
+      <h3 id="modal-title" class="text-2xl font-bold">Trade Asset</h3><button onclick="closeTradeModal()" class="w-10 h-10 rounded-xl glass hover:bg-slate-700 flex items-center justify-center transition">âœ•</button>
+     </div>
+     <div id="modal-asset-info" class="glass rounded-2xl p-5 mb-5"><!-- Asset info will be populated -->
+     </div><!-- Enhanced Chart with Candlesticks -->
+     <div class="glass rounded-2xl p-4 mb-5">
+      <div class="flex items-center justify-between mb-3"><span class="text-sm font-medium text-slate-400">Price Chart</span>
+       <div class="flex gap-1"><button onclick="changeTimeframe('1H')" class="timeframe-btn px-2 py-1 rounded text-xs glass hover:bg-slate-700">1H</button> <button onclick="changeTimeframe('4H')" class="timeframe-btn px-2 py-1 rounded text-xs glass hover:bg-slate-700">4H</button> <button onclick="changeTimeframe('1D')" class="timeframe-btn px-2 py-1 rounded text-xs bg-blue-600">1D</button> <button onclick="changeTimeframe('1W')" class="timeframe-btn px-2 py-1 rounded text-xs glass hover:bg-slate-700">1W</button>
+       </div>
+      </div>
+      <canvas id="candlestick-chart" style="max-height: 300px;"></canvas><!-- Technical Indicators -->
+      <div class="grid grid-cols-3 gap-3 mt-4">
+       <div class="glass rounded-lg p-2 text-center">
+        <div class="text-xs text-slate-400">
+         RSI (14)
+        </div>
+        <div id="rsi-value" class="mono font-bold text-sm text-blue-400">
+         --
+        </div>
+       </div>
+       <div class="glass rounded-lg p-2 text-center">
+        <div class="text-xs text-slate-400">
+         MACD
+        </div>
+        <div id="macd-value" class="mono font-bold text-sm text-purple-400">
+         --
+        </div>
+       </div>
+       <div class="glass rounded-lg p-2 text-center">
+        <div class="text-xs text-slate-400">
+         Volume
+        </div>
+        <div id="volume-value" class="mono font-bold text-sm text-amber-400">
+         --
+        </div>
+       </div>
+      </div>
+     </div>
+     <div class="grid grid-cols-2 gap-4 mb-5"><!-- Trade Type Toggle --> <button id="btn-buy" onclick="setTradeType('buy')" class="py-3 rounded-xl font-bold text-lg bg-gradient-to-r from-emerald-500 to-green-600 text-white shadow-lg"> BUY </button> <button id="btn-sell" onclick="setTradeType('sell')" class="py-3 rounded-xl font-bold text-lg glass text-slate-300"> SELL </button>
+     </div><!-- Amount Input -->
+     <div class="mb-4"><label class="block text-sm font-medium text-slate-400 mb-3">Quantity</label>
+      <div class="flex items-center gap-2"><button onclick="adjustQuantity(-10)" class="w-12 h-12 rounded-xl glass hover:bg-slate-700 font-bold text-lg transition">-10</button> <button onclick="adjustQuantity(-1)" class="w-12 h-12 rounded-xl glass hover:bg-slate-700 font-bold text-lg transition">-</button> <input type="number" id="trade-quantity" value="1" min="1" class="flex-1 glass rounded-xl px-4 py-3 text-center mono text-xl font-bold" onchange="updateTradeTotal()"> <button onclick="adjustQuantity(1)" class="w-12 h-12 rounded-xl glass hover:bg-slate-700 font-bold text-lg transition">+</button> <button onclick="adjustQuantity(10)" class="w-12 h-12 rounded-xl glass hover:bg-slate-700 font-bold text-lg transition">+10</button>
+      </div>
+     </div><!-- Quick Amount Buttons -->
+     <div class="grid grid-cols-4 gap-2 mb-5"><button onclick="setPercentage(25)" class="py-2 rounded-xl text-sm font-medium glass hover:bg-slate-700 transition">25%</button> <button onclick="setPercentage(50)" class="py-2 rounded-xl text-sm font-medium glass hover:bg-slate-700 transition">50%</button> <button onclick="setPercentage(75)" class="py-2 rounded-xl text-sm font-medium glass hover:bg-slate-700 transition">75%</button> <button onclick="setPercentage(100)" class="py-2 rounded-xl text-sm font-medium glass hover:bg-slate-700 transition">MAX</button>
+     </div><!-- Total & Fees -->
+     <div class="glass rounded-2xl p-5 mb-5 space-y-3">
+      <div class="flex justify-between items-center text-sm"><span class="text-slate-400">Subtotal</span> <span id="trade-subtotal" class="mono font-medium">R$ 0</span>
+      </div>
+      <div class="flex justify-between items-center text-sm"><span class="text-slate-400">Trading Fee (0.1%)</span> <span id="trade-fee" class="mono font-medium text-amber-400">R$ 0</span>
+      </div>
+      <div class="flex justify-between items-center text-sm"><span class="text-slate-400">Spread Cost</span> <span id="spread-cost" class="mono font-medium text-orange-400">R$ 0</span>
+      </div>
+      <div class="border-t border-slate-700 pt-3 flex justify-between items-center"><span class="text-slate-300 font-semibold">Total Amount</span> <span id="trade-total" class="mono text-2xl font-bold text-emerald-400">R$ 0</span>
+      </div>
+     </div><!-- Execute Button --> <button id="execute-trade-btn" onclick="executeTrade()" class="w-full py-4 rounded-2xl font-bold text-lg bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 transition shadow-xl"> Confirm Buy </button>
+    </div>
+   </div><!-- Toast Notifications -->
+   <div id="news-toast" class="fixed bottom-4 left-4 right-4 glass-strong rounded-2xl p-4 transform translate-y-full transition-transform duration-500 z-40 shadow-2xl">
+    <div class="flex items-center gap-3"><span id="toast-icon" class="text-3xl">ðŸ“°</span>
+     <div class="flex-1">
+      <div class="text-xs text-slate-400" id="toast-category">
+       Market News
+      </div>
+      <div id="news-text" class="text-sm font-medium"></div>
+     </div><button onclick="hideNews()" class="text-slate-400 hover:text-white text-xl">âœ•</button>
+    </div>
+   </div>
+  </div>
+  <script>
+    // ============================================
+    // ULTRA REALISTIC TRADING ENGINE
+    // ============================================
+    
+    const TradingEngine = {
+      // Market volatility by asset type
+      volatility: {
+        stock: 0.012,
+        crypto: 0.035,
+        realestate: 0.002,
+        startup: 0.055
+      },
+      
+      // Volatility clustering state
+      highVolPeriod: false,
+      volChangeCounter: 0,
+      
+      // Trading fees
+      fees: {
+        stock: 0.001,      // 0.1%
+        crypto: 0.002,     // 0.2%
+        realestate: 0.005, // 0.5%
+        startup: 0.003     // 0.3%
+      },
+      
+      // Market sessions (UTC hours)
+      sessions: {
+        asia: { start: 22, end: 7, name: 'Asia', active: false },
+        europe: { start: 7, end: 15.5, name: 'Europe', active: false },
+        us: { start: 13.5, end: 20, name: 'US', active: false }
+      },
+      
+      marketTrend: 0,
+      trendStrength: 0.5,
+      fearGreedIndex: 50,
+      currentTimeframe: '1D',
+      
+      // Check which markets are open
+      checkMarketHours() {
+        const now = new Date();
+        const utcHours = now.getUTCHours() + now.getUTCMinutes() / 60;
+        
+        let activeSession = null;
+        let anyOpen = false;
+        
+        // Check Asia
+        if (utcHours >= 22 || utcHours < 7) {
+          this.sessions.asia.active = true;
+          activeSession = 'Asia';
+          anyOpen = true;
+        } else {
+          this.sessions.asia.active = false;
+        }
+        
+        // Check Europe
+        if (utcHours >= 7 && utcHours < 15.5) {
+          this.sessions.europe.active = true;
+          activeSession = 'Europe';
+          anyOpen = true;
+        } else {
+          this.sessions.europe.active = false;
+        }
+        
+        // Check US
+        if (utcHours >= 13.5 && utcHours < 20) {
+          this.sessions.us.active = true;
+          activeSession = 'US';
+          anyOpen = true;
+        } else {
+          this.sessions.us.active = false;
+        }
+        
+        return { anyOpen, activeSession };
+      },
+      
+      // Calculate realistic price change based on market conditions - ULTRA ENHANCED
+      calculatePriceChange(asset) {
+        const marketStatus = this.checkMarketHours();
+        
+        // Base volatility
+        let vol = this.volatility[asset.type] || 0.02;
+        
+        // ENHANCEMENT 1: INTRADAY PATTERNS (Most Important!)
+        if (asset.type === 'stock' || asset.type === 'crypto') {
+          const now = new Date();
+          const hour = now.getHours();
+          const minute = now.getMinutes();
+          
+          // US Market patterns (convert to local time if needed)
+          // 9:30 AM EST = Market Open (high volatility)
+          // 12:00 PM EST = Lunch (low volatility)
+          // 3:30-4:00 PM EST = Market Close (high volatility)
+          
+          if (asset.type === 'stock') {
+            // Opening hour (9:30-10:30 EST = 14:30-15:30 UTC)
+            if ((hour === 14 || hour === 15) && minute >= 30) {
+              vol *= 1.6; // Opening volatility spike
+            }
+            // Power hour (3:00-4:00 PM EST = 20:00-21:00 UTC)
+            else if (hour === 20 || (hour === 21 && minute === 0)) {
+              vol *= 1.5; // Closing volatility
+            }
+            // Lunch time (12:00-1:30 PM EST = 17:00-18:30 UTC)
+            else if (hour === 17 || hour === 18) {
+              vol *= 0.6; // Low volume, low volatility
+            }
+          }
+          
+          // Crypto has different patterns (most active during US hours)
+          if (asset.type === 'crypto') {
+            // Asian hours (quieter for most crypto)
+            if (hour >= 0 && hour < 8) {
+              vol *= 0.8;
+            }
+            // US prime time (more retail traders)
+            else if (hour >= 20 && hour <= 23) {
+              vol *= 1.3;
+            }
+          }
+        }
+        
+        // Reduce volatility when markets are closed (crypto still trades 24/7)
+        if (!marketStatus.anyOpen && asset.type !== 'crypto') {
+          vol *= 0.2; // Much lower movement when markets closed
+        }
+        
+        // Increase volatility during session overlaps (more volume)
+        const activeSessions = [this.sessions.asia.active, this.sessions.europe.active, this.sessions.us.active].filter(x => x).length;
+        if (activeSessions > 1) {
+          vol *= 1.3; // More volatility when multiple markets open
+        }
+        
+        // Random walk with Gaussian distribution (more realistic than uniform)
+        const u1 = Math.random();
+        const u2 = Math.random();
+        const gaussian = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+        let change = gaussian * vol * 0.5;
+        
+        // Add market trend influence with regime persistence
+        if (!asset.trendDuration) asset.trendDuration = 0;
+        
+        if (asset.trendDuration > 0) {
+          // Continue current trend
+          change += this.marketTrend * this.trendStrength * vol * 0.5;
+          asset.trendDuration--;
+        } else if (Math.random() < 0.15) {
+          // Start new trend
+          asset.localTrend = Math.random() < 0.5 ? 1 : -1;
+          asset.trendDuration = Math.floor(Math.random() * 8) + 3;
+          change += asset.localTrend * vol * 0.4;
+        }
+        
+        // Momentum continuation with autocorrelation
+        if (!asset.momentum) asset.momentum = 0;
+        change += asset.momentum * 0.45;
+        
+        // Mean reversion (rubber band effect - stronger when further from base)
+        const deviation = (asset.price - asset.basePrice) / asset.basePrice;
+        if (Math.abs(deviation) > 0.15) {
+          const reversionForce = -deviation * 0.25 * vol;
+          change += reversionForce;
+        }
+        
+        // ENHANCEMENT 2: ROUND NUMBER PSYCHOLOGY
+        // Prices tend to stick near round numbers (100, 1000, 10000, 50000, etc)
+        const roundNumbers = [10, 50, 100, 500, 1000, 5000, 10000, 50000, 100000];
+        for (let roundNum of roundNumbers) {
+          const distance = Math.abs(asset.price - roundNum);
+          const threshold = roundNum * 0.02; // 2% threshold
+          
+          if (distance < threshold) {
+            // Magnetic effect - price tends to stick
+            const pullStrength = 1 - (distance / threshold);
+            change *= (1 - pullStrength * 0.4); // Reduce movement by up to 40%
+            
+            // Small bias towards the round number
+            if (asset.price < roundNum) {
+              change += vol * 0.1 * pullStrength;
+            } else {
+              change -= vol * 0.1 * pullStrength;
+            }
+            break;
+          }
+        }
+        
+        // Support and resistance levels
+        if (!asset.supportLevel) {
+          asset.supportLevel = asset.basePrice * 0.92;
+          asset.resistanceLevel = asset.basePrice * 1.08;
+        }
+        
+        // Bounce off support/resistance with realistic probability
+        if (asset.price <= asset.supportLevel && change < 0) {
+          if (Math.random() < 0.7) {
+            change = Math.abs(change) * 1.5; // Bounce up
+          }
+        }
+        if (asset.price >= asset.resistanceLevel && change > 0) {
+          if (Math.random() < 0.7) {
+            change = -Math.abs(change) * 1.5; // Bounce down
+          }
+        }
+        
+        // ENHANCEMENT 3: FLASH CRASH EVENTS (Rare but dramatic)
+        if (!asset.flashCrashCooldown) asset.flashCrashCooldown = 0;
+        
+        if (asset.flashCrashCooldown > 0) {
+          // Recovery phase after flash crash
+          change += vol * 2; // Strong recovery bounce
+          asset.flashCrashCooldown--;
+        } else if (Math.random() < 0.0008) { // 0.08% chance per tick (~1-2 times per day)
+          // FLASH CRASH!
+          change = -vol * (6 + Math.random() * 4); // Sudden 6-10x drop
+          asset.flashCrashCooldown = 5; // Recovery over next 5 ticks
+          
+          // Visual indicator (you can show notification)
+          if (typeof showEnhancedNotification !== 'undefined') {
+            showEnhancedNotification(
+              `âš ï¸ FLASH CRASH: ${asset.symbol} dropped ${(change * 100).toFixed(1)}%!`,
+              'error',
+              'ðŸ’¥'
+            );
+          }
+        }
+        
+        // News impact decay with realistic half-life
+        if (asset.newsImpact) {
+          change += asset.newsImpact;
+          asset.newsImpact *= 0.75; // Faster decay
+          if (Math.abs(asset.newsImpact) < 0.001) asset.newsImpact = 0;
+        }
+        
+        // Fear & Greed influence
+        const fgInfluence = (this.fearGreedIndex - 50) / 400;
+        change += fgInfluence * vol;
+        
+        // Volume-based volatility spikes (rare but realistic)
+        if (Math.random() < 0.05) {
+          const volumeSpike = (Math.random() - 0.5) * vol * 3;
+          change += volumeSpike;
+        }
+        
+        // Limit extreme moves to prevent unrealistic jumps (except flash crashes)
+        if (!asset.flashCrashCooldown || asset.flashCrashCooldown === 0) {
+          const maxMove = vol * 4;
+          change = Math.max(-maxMove, Math.min(maxMove, change));
+        }
+        
+        // Update momentum with decay (AR(1) process)
+        asset.momentum = change * 0.55 + asset.momentum * 0.25;
+        
+        return change;
+      },
+      
+      // Generate realistic OHLC candlestick data
+      generateCandle(asset, timeframe = '1H') {
+        const open = asset.price;
+        let high = open;
+        let low = open;
+        let close = open;
+        
+        // Simulate intrabar movement
+        const ticks = timeframe === '1H' ? 60 : timeframe === '4H' ? 240 : timeframe === '1D' ? 1440 : 10080;
+        const ticksToSimulate = Math.min(20, ticks / 10);
+        
+        for (let i = 0; i < ticksToSimulate; i++) {
+          const change = this.calculatePriceChange(asset);
+          close = close * (1 + change / ticksToSimulate);
+          high = Math.max(high, close);
+          low = Math.min(low, close);
+        }
+        
+        // Volume calculation (higher during volatility)
+        const priceRange = Math.abs(close - open) / open;
+        const baseVolume = asset.baseVolume || 1000000;
+        const volume = baseVolume * (1 + priceRange * 10) * (0.5 + Math.random());
+        
+        return { open, high, low, close, volume, timestamp: Date.now() };
+      },
+      
+      // Update asset price with candlestick
+      updateAssetPrice(asset) {
+        const candle = this.generateCandle(asset, this.currentTimeframe);
+        
+        // Store candlestick history
+        if (!asset.candlesticks) asset.candlesticks = [];
+        asset.candlesticks.push(candle);
+        if (asset.candlesticks.length > 100) asset.candlesticks.shift();
+        
+        // Update price history for line chart fallback
+        if (!asset.priceHistory) asset.priceHistory = [];
+        asset.priceHistory.push(candle.close);
+        if (asset.priceHistory.length > 50) asset.priceHistory.shift();
+        
+        // Update current price
+        asset.previousPrice = asset.price;
+        asset.price = candle.close;
+        asset.change24h = ((asset.price - asset.basePrice) / asset.basePrice) * 100;
+        
+        // Update volume
+        asset.volume = (asset.volume || 0) + candle.volume;
+        
+        return asset;
+      },
+      
+      // Calculate spread (bid-ask difference) - ENHANCED
+      calculateSpread(asset) {
+        const baseSpread = asset.type === 'crypto' ? 0.001 : 
+                          asset.type === 'stock' ? 0.0005 :
+                          asset.type === 'realestate' ? 0.01 : 0.005;
+        
+        // ENHANCEMENT: Dynamic spread based on multiple factors
+        let spreadMultiplier = 1;
+        
+        // 1. Volatility widens spread
+        const volatilityMultiplier = 1 + Math.abs(this.marketTrend) * 0.5;
+        spreadMultiplier *= volatilityMultiplier;
+        
+        // 2. Momentum increases spread
+        if (asset.momentum) {
+          spreadMultiplier *= (1 + Math.abs(asset.momentum) * 2);
+        }
+        
+        // 3. Market hours affect spread
+        const marketStatus = this.checkMarketHours();
+        if (!marketStatus.anyOpen && asset.type !== 'crypto') {
+          spreadMultiplier *= 3; // Much wider spread when market closed
+        }
+        
+        // 4. Volume affects liquidity (lower volume = wider spread)
+        const avgVolume = asset.baseVolume || 1000000;
+        const currentVolume = asset.volume || avgVolume;
+        if (currentVolume < avgVolume * 0.5) {
+          spreadMultiplier *= 1.5; // Low volume = wider spread
+        }
+        
+        return asset.price * baseSpread * spreadMultiplier;
+      },
+      
+      // Calculate slippage for large orders
+      calculateSlippage(asset, quantity, tradeType) {
+        const marketCap = asset.price * (asset.totalSupply || 1000000);
+        const orderValue = asset.price * quantity;
+        const orderSizeRatio = orderValue / marketCap;
+        
+        // Large orders cause slippage (max 10% to prevent extreme cases)
+        if (orderSizeRatio > 0.01) {
+          const slippagePercent = Math.min(orderSizeRatio * 0.5, 0.10);
+          return tradeType === 'buy' ? slippagePercent : -slippagePercent;
+        }
+        
+        return 0;
+      },
+      
+      // Calculate RSI indicator
+      calculateRSI(prices, period = 14) {
+        if (prices.length < period + 1) return 50;
+        
+        let gains = 0;
+        let losses = 0;
+        
+        for (let i = prices.length - period; i < prices.length; i++) {
+          const change = prices[i] - prices[i - 1];
+          if (change > 0) gains += change;
+          else losses -= change;
+        }
+        
+        const avgGain = gains / period;
+        const avgLoss = losses / period;
+        
+        if (avgLoss === 0) return 100;
+        const rs = avgGain / avgLoss;
+        return 100 - (100 / (1 + rs));
+      },
+      
+      // Calculate MACD indicator
+      calculateMACD(prices) {
+        if (prices.length < 26) return { macd: 0, signal: 0, histogram: 0 };
+        
+        const ema12 = this.calculateEMA(prices, 12);
+        const ema26 = this.calculateEMA(prices, 26);
+        const macd = ema12 - ema26;
+        
+        return { macd: macd.toFixed(2), signal: 0, histogram: macd };
+      },
+      
+      // Calculate EMA (helper for MACD)
+      calculateEMA(prices, period) {
+        const k = 2 / (period + 1);
+        let ema = prices[prices.length - period];
+        
+        for (let i = prices.length - period + 1; i < prices.length; i++) {
+          ema = prices[i] * k + ema * (1 - k);
+        }
+        
+        return ema;
+      },
+      
+      // Trigger market-wide events
+      triggerMarketEvent() {
+        const events = [
+          { name: 'Bull Rally Started', trend: 1, strength: 0.8, duration: 12, emoji: 'ðŸš€' },
+          { name: 'Bear Market Detected', trend: -1, strength: 0.7, duration: 10, emoji: 'ðŸ»' },
+          { name: 'Flash Crash Warning', trend: -1, strength: 1, duration: 2, emoji: 'ðŸ’¥' },
+          { name: 'Recovery in Progress', trend: 1, strength: 0.6, duration: 8, emoji: 'ðŸ“ˆ' },
+          { name: 'Market Consolidation', trend: 0, strength: 0.2, duration: 15, emoji: 'ðŸ˜´' },
+          { name: 'High Volatility Alert', trend: 0, strength: 1.2, duration: 5, emoji: 'âš¡' }
+        ];
+        
+        const event = events[Math.floor(Math.random() * events.length)];
+        this.marketTrend = event.trend;
+        this.trendStrength = event.strength;
+        
+        return event;
+      },
+      
+      // Generate asset-specific news
+      triggerAssetNews(asset) {
+        const newsTypes = [
+          { text: `${asset.name} announces major breakthrough!`, impact: 0.12, icon: 'ðŸš€', duration: 5 },
+          { text: `${asset.name} beats earnings by 20%`, impact: 0.09, icon: 'ðŸ“ˆ' },
+          { text: `Regulatory concerns for ${asset.name}`, impact: -0.07, icon: 'âš ï¸' },
+          { text: `${asset.name} expands to 5 new markets`, impact: 0.06, icon: 'ðŸŒ' },
+          { text: `Analyst upgrade: ${asset.name} to STRONG BUY`, impact: 0.05, icon: 'â­' },
+          { text: `${asset.name} misses revenue targets`, impact: -0.09, icon: 'ðŸ“‰' },
+          { text: `Major investor sells ${asset.name} stake`, impact: -0.11, icon: 'ðŸ’¼' },
+          { text: `${asset.name} announces buyback program`, impact: 0.08, icon: 'ðŸ’°' }
+        ];
+        
+        const news = newsTypes[Math.floor(Math.random() * newsTypes.length)];
+        asset.newsImpact = news.impact;
+        
+        return news;
+      },
+      
+      // Update Fear & Greed Index
+      updateFearGreed() {
+        // Random walk with mean reversion
+        const change = (Math.random() - 0.5) * 8;
+        const meanReversion = (50 - this.fearGreedIndex) * 0.05;
+        
+        this.fearGreedIndex = Math.max(0, Math.min(100, this.fearGreedIndex + change + meanReversion));
+        
+        // Fear & Greed influences market trend
+        if (this.fearGreedIndex > 75) {
+          this.marketTrend = Math.min(1, this.marketTrend + 0.1);
+        } else if (this.fearGreedIndex < 25) {
+          this.marketTrend = Math.max(-1, this.marketTrend - 0.1);
+        }
+        
+        return this.fearGreedIndex;
+      },
+      
+      // Volatility clustering (GARCH effect)
+      updateVolatilityRegime() {
+        this.volChangeCounter++;
+        
+        // Change volatility regime every 15-30 updates (realistic clustering)
+        if (this.volChangeCounter > (15 + Math.random() * 15)) {
+          this.highVolPeriod = Math.random() < 0.35; // 35% chance of high vol
+          this.volChangeCounter = 0;
+          
+          if (this.highVolPeriod) {
+            // High volatility period
+            Object.keys(this.volatility).forEach(key => {
+              this.volatility[key] *= 1.8;
+            });
+          } else {
+            // Return to normal volatility
+            this.volatility = {
+              stock: 0.012,
+              crypto: 0.035,
+              realestate: 0.002,
+              startup: 0.055
+            };
+          }
+        }
+      },
+      
+      // Apply market correlation (assets move together during major events)
+      // ENHANCEMENT: Asset Correlation System
+      applyMarketCorrelation(assets) {
+        // === CRYPTO CORRELATION (Bitcoin leads the market) ===
+        const btc = assets.find(a => a.symbol === 'BTC');
+        const cryptoAssets = assets.filter(a => a.type === 'crypto' && a.symbol !== 'BTC');
+        
+        if (btc && cryptoAssets.length > 0) {
+          // Calculate Bitcoin's price change
+          const btcChange = btc.previousPrice ? (btc.price - btc.previousPrice) / btc.previousPrice : 0;
+          
+          // Other cryptos follow Bitcoin with varying correlation
+          cryptoAssets.forEach(asset => {
+            if (!asset.newsImpact) asset.newsImpact = 0;
+            
+            // Correlation coefficients (realistic values)
+            const correlations = {
+              'ETH': 0.85,   // Ethereum highly correlated
+              'BNB': 0.75,   // Binance Coin moderately correlated
+              'SOL': 0.70,   // Solana moderately correlated
+              'ADA': 0.65,   // Default for others
+              'XRP': 0.60
+            };
+            
+            const correlation = correlations[asset.symbol] || 0.65;
+            asset.newsImpact += btcChange * correlation * 0.5;
+          });
+        }
+        
+        // === STOCK SECTOR CORRELATION ===
+        const techStocks = assets.filter(a => ['AAPL', 'MSFT', 'GOOGL', 'TSLA', 'AMZN'].includes(a.symbol));
+        
+        if (techStocks.length > 1 && Math.random() < 0.35) {
+          // Tech sector moves together
+          const sectorMove = (Math.random() - 0.5) * 0.015;
+          techStocks.forEach(asset => {
+            if (!asset.newsImpact) asset.newsImpact = 0;
+            asset.newsImpact += sectorMove * (0.5 + Math.random() * 0.3);
+          });
+        }
+        
+        // === MARKET-WIDE CORRELATION during extreme events ===
+        if (this.fearGreedIndex < 25 || this.fearGreedIndex > 75) {
+          // Extreme fear or greed = everything moves together
+          const marketMove = (Math.random() - 0.5) * 0.02;
+          const direction = this.fearGreedIndex < 25 ? -1 : 1;
+          
+          assets.forEach(asset => {
+            if (!asset.newsImpact) asset.newsImpact = 0;
+            asset.newsImpact += marketMove * direction * 0.4;
+          });
+        }
+        
+        // === INVERSE CORRELATION (Safe havens) ===
+        // During market stress, some assets move opposite
+        if (this.marketTrend < -0.5) {
+          // Risk-off: tech down, quality up
+          const qualityAssets = assets.filter(a => ['AAPL', 'MSFT'].includes(a.symbol));
+          qualityAssets.forEach(asset => {
+            if (!asset.newsImpact) asset.newsImpact = 0;
+            asset.newsImpact += 0.008; // Flight to quality
+          });
+          
+          // High-risk assets get hit harder
+          const riskAssets = assets.filter(a => a.symbol === 'TSLA' || a.type === 'startup');
+          riskAssets.forEach(asset => {
+            if (!asset.newsImpact) asset.newsImpact = 0;
+            asset.newsImpact -= 0.012; // Risk-off selling
+          });
+        }
+        
+        // === MOMENTUM SPILLOVER ===
+        // When one asset has strong momentum, it can pull others
+        assets.forEach(asset => {
+          if (asset.momentum && Math.abs(asset.momentum) > 0.02) {
+            // Find similar assets
+            const similar = assets.filter(a => 
+              a.type === asset.type && 
+              a.symbol !== asset.symbol && 
+              Math.random() < 0.3
+            );
+            
+            similar.forEach(sim => {
+              if (!sim.newsImpact) sim.newsImpact = 0;
+              sim.newsImpact += asset.momentum * 0.2; // Momentum contagion
+            });
+          }
+        });
+      }
+    };
+    
+    // ============================================
+    // GAME STATE
+    // ============================================
+    
+    let gameState = {
+      balance: 10000000,
+      portfolioValue: 0,
+      totalPL: 0,
+      totalTrades: 0,
+      wins: 0,
+      level: 1,
+      xp: 0,
+      xpToNext: 1000
+    };
+    
+    let holdings = [];
+    let currentFilter = 'all';
+    let selectedAsset = null;
+    let tradeType = 'buy';
+    
+    // ============================================
+    // EXPANDED ASSET DATA
+    // ============================================
+    
+    const assets = [
+      // Stocks
+      { id: 'AAPL', name: 'Apple Inc.', symbol: 'AAPL', type: 'stock', price: 178.50, basePrice: 178.50, change24h: 0, icon: 'ðŸŽ', momentum: 0, volume: 0 },
+      { id: 'TSLA', name: 'Tesla Inc.', symbol: 'TSLA', type: 'stock', price: 248.75, basePrice: 248.75, change24h: 0, icon: 'âš¡', momentum: 0, volume: 0 },
+      { id: 'GOOGL', name: 'Alphabet Inc.', symbol: 'GOOGL', type: 'stock', price: 141.20, basePrice: 141.20, change24h: 0, icon: 'ðŸ”', momentum: 0, volume: 0 },
+      { id: 'MSFT', name: 'Microsoft', symbol: 'MSFT', type: 'stock', price: 378.90, basePrice: 378.90, change24h: 0, icon: 'ðŸªŸ', momentum: 0, volume: 0 },
+      { id: 'NVDA', name: 'NVIDIA', symbol: 'NVDA', type: 'stock', price: 875.40, basePrice: 875.40, change24h: 0, icon: 'ðŸŽ®', momentum: 0, volume: 0 },
+      { id: 'BBCA', name: 'Bank BCA', symbol: 'BBCA', type: 'stock', price: 9850, basePrice: 9850, change24h: 0, icon: 'ðŸ¦', momentum: 0, volume: 0 },
+      { id: 'AMZN', name: 'Amazon', symbol: 'AMZN', type: 'stock', price: 175.30, basePrice: 175.30, change24h: 0, icon: 'ðŸ“¦', momentum: 0, volume: 0 },
+      { id: 'META', name: 'Meta', symbol: 'META', type: 'stock', price: 487.20, basePrice: 487.20, change24h: 0, icon: 'ðŸ‘¥', momentum: 0, volume: 0 },
+      
+      // Crypto
+      { id: 'BTC', name: 'Bitcoin', symbol: 'BTC', type: 'crypto', price: 67450, basePrice: 67450, change24h: 0, icon: 'â‚¿', momentum: 0, volume: 0 },
+      { id: 'ETH', name: 'Ethereum', symbol: 'ETH', type: 'crypto', price: 3520, basePrice: 3520, change24h: 0, icon: 'âŸ ', momentum: 0, volume: 0 },
+      { id: 'SOL', name: 'Solana', symbol: 'SOL', type: 'crypto', price: 142.80, basePrice: 142.80, change24h: 0, icon: 'â—Ž', momentum: 0, volume: 0 },
+      { id: 'BNB', name: 'Binance Coin', symbol: 'BNB', type: 'crypto', price: 598.50, basePrice: 598.50, change24h: 0, icon: 'ðŸ”¶', momentum: 0, volume: 0 },
+      { id: 'XRP', name: 'Ripple', symbol: 'XRP', type: 'crypto', price: 0.52, basePrice: 0.52, change24h: 0, icon: 'ðŸ’§', momentum: 0, volume: 0 },
+      { id: 'DOGE', name: 'Dogecoin', symbol: 'DOGE', type: 'crypto', price: 0.125, basePrice: 0.125, change24h: 0, icon: 'ðŸ•', momentum: 0, volume: 0 },
+      { id: 'ADA', name: 'Cardano', symbol: 'ADA', type: 'crypto', price: 0.62, basePrice: 0.62, change24h: 0, icon: 'ðŸ”·', momentum: 0, volume: 0 },
+      { id: 'AVAX', name: 'Avalanche', symbol: 'AVAX', type: 'crypto', price: 38.45, basePrice: 38.45, change24h: 0, icon: 'ðŸ”º', momentum: 0, volume: 0 },
+      
+      // Real Estate
+      { id: 'RE-JKT', name: 'Jakarta Prime Tower', symbol: 'JKT-T', type: 'realestate', price: 2500000, basePrice: 2500000, change24h: 0, icon: 'ðŸ™ï¸', momentum: 0, volume: 0 },
+      { id: 'RE-BALI', name: 'Bali Beach Resort', symbol: 'BALI-R', type: 'realestate', price: 1800000, basePrice: 1800000, change24h: 0, icon: 'ðŸ–ï¸', momentum: 0, volume: 0 },
+      { id: 'RE-SGP', name: 'Singapore Marina', symbol: 'SGP-M', type: 'realestate', price: 4200000, basePrice: 4200000, change24h: 0, icon: 'ðŸŒ†', momentum: 0, volume: 0 },
+      { id: 'RE-NYC', name: 'Manhattan Penthouse', symbol: 'NYC-P', type: 'realestate', price: 8500000, basePrice: 8500000, change24h: 0, icon: 'ðŸ—½', momentum: 0, volume: 0 },
+      
+      // Startups
+      { id: 'ST-AI', name: 'NeuralTech AI', symbol: 'NRAI', type: 'startup', price: 45.20, basePrice: 45.20, change24h: 0, icon: 'ðŸ¤–', momentum: 0, risk: 'high', volume: 0 },
+      { id: 'ST-GREEN', name: 'GreenEnergy Plus', symbol: 'GREP', type: 'startup', price: 28.75, basePrice: 28.75, change24h: 0, icon: 'ðŸŒ±', momentum: 0, risk: 'medium', volume: 0 },
+      { id: 'ST-FIN', name: 'FinStack', symbol: 'FSTK', type: 'startup', price: 62.40, basePrice: 62.40, change24h: 0, icon: 'ðŸ“Š', momentum: 0, risk: 'high', volume: 0 },
+      { id: 'ST-SPACE', name: 'OrbitX Ventures', symbol: 'ORBX', type: 'startup', price: 156.80, basePrice: 156.80, change24h: 0, icon: 'ðŸš€', momentum: 0, risk: 'extreme', volume: 0 }
+    ];
+    
+    // Initialize price history
+    assets.forEach(asset => {
+      asset.priceHistory = [];
+      for (let i = 0; i < 30; i++) {
+        const variation = (Math.random() - 0.5) * 0.1;
+        asset.priceHistory.push(asset.basePrice * (1 + variation));
+      }
+      asset.priceHistory.push(asset.price);
+    });
+    
+    // ============================================
+    // CONFIG & SDK
+    // ============================================
+    
+    const defaultConfig = {
+      game_title: 'Virtual Investment',
+      welcome_text: 'Real-Time Paper Trading',
+      background_color: '#0f172a',
+      surface_color: '#1e293b',
+      text_color: '#f8fafc',
+      accent_color: '#3b82f6',
+      success_color: '#22c55e'
+    };
+    
+    let config = { ...defaultConfig };
+    
+    const dataHandler = {
+      onDataChanged(data) {
+        holdings = data;
+        updatePortfolioDisplay();
+        calculateStats();
+      }
+    };
+    
+    // ============================================
+    // UI FUNCTIONS
+    // ============================================
+    
+    function formatCurrency(value) {
+      if (value >= 1000000000) {
+        return 'R$ ' + (value / 1000000000).toFixed(2) + 'B';
+      } else if (value >= 1000000) {
+        return 'R$ ' + (value / 1000000).toFixed(2) + 'M';
+      } else if (value >= 1000) {
+        return 'R$ ' + (value / 1000).toFixed(2) + 'K';
+      }
+      return 'R$ ' + value.toFixed(2);
+    }
+    
+    function formatPrice(value) {
+      if (value >= 1000) {
+        return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+      }
+      return value.toFixed(value < 1 ? 4 : 2);
+    }
+    
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('bg-gradient-to-r', 'from-blue-600', 'to-blue-500', 'text-white', 'shadow-lg');
+        b.classList.add('glass', 'text-slate-300');
+      });
+      
+      document.getElementById(`panel-${tabId}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`tab-${tabId}`);
+      activeBtn.classList.remove('glass', 'text-slate-300');
+      activeBtn.classList.add('bg-gradient-to-r', 'from-blue-600', 'to-blue-500', 'text-white', 'shadow-lg');
+      
+      if (tabId === 'orderbook') {
+        updateOrderBook();
+      }
+    }
+    
+    function filterAssets(type) {
+      currentFilter = type;
+      document.querySelectorAll('.asset-filter').forEach(btn => {
+        btn.classList.remove('bg-blue-600', 'text-white', 'shadow-lg');
+        btn.classList.add('glass', 'text-slate-300');
+        if (btn.dataset.type === type) {
+          btn.classList.remove('glass', 'text-slate-300');
+          btn.classList.add('bg-blue-600', 'text-white', 'shadow-lg');
+        }
+      });
+      renderAssets();
+    }
+    
+    function renderAssets() {
+      const grid = document.getElementById('asset-grid');
+      const filtered = currentFilter === 'all' 
+        ? assets 
+        : assets.filter(a => a.type === currentFilter);
+      
+      grid.innerHTML = filtered.map(asset => {
+        const changeClass = asset.change24h >= 0 ? 'text-emerald-400' : 'text-red-400';
+        const changeIcon = asset.change24h >= 0 ? 'â–²' : 'â–¼';
+        
+        return `
+          <div class="glass-strong rounded-2xl p-5 cursor-pointer hover:bg-slate-800/50 transition asset-card fade-in-up" 
+               data-id="${asset.id}" onclick="openTradeModal('${asset.id}')">
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center text-2xl">${asset.icon}</div>
+                <div>
+                  <div class="font-bold text-lg">${asset.symbol}</div>
+                  <div class="text-xs text-slate-400">${asset.name}</div>
+                </div>
+              </div>
+              <div class="px-3 py-1 rounded-lg text-xs font-medium ${asset.type === 'crypto' ? 'bg-amber-500/20 text-amber-400' : asset.type === 'realestate' ? 'bg-blue-500/20 text-blue-400' : asset.type === 'startup' ? 'bg-purple-500/20 text-purple-400' : 'bg-slate-700 text-slate-400'}">
+                ${asset.type.toUpperCase()}
+              </div>
+            </div>
+            <div class="flex items-end justify-between">
+              <div>
+                <div class="mono text-xl font-bold price-value" data-asset="${asset.id}">R$ ${formatPrice(asset.price)}</div>
+                <div class="mono text-sm ${changeClass} flex items-center gap-1">
+                  <span>${changeIcon}</span>
+                  <span>${Math.abs(asset.change24h).toFixed(2)}%</span>
+                </div>
+              </div>
+              <svg viewBox="0 0 80 40" class="w-24 h-10">
+                <path fill="none" stroke="${asset.change24h >= 0 ? '#22c55e' : '#ef4444'}" stroke-width="2" 
+                      d="${generateSparkline(asset.priceHistory)}"/>
+              </svg>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+    
+    function generateSparkline(history) {
+      if (!history || history.length < 2) return 'M0,20 L80,20';
+      
+      const min = Math.min(...history);
+      const max = Math.max(...history);
+      const range = max - min || 1;
+      
+      const points = history.map((val, i) => {
+        const x = (i / (history.length - 1)) * 80;
+        const y = 38 - ((val - min) / range) * 36;
+        return `${x},${y}`;
+      });
+      
+      return 'M' + points.join(' L');
+    }
+    
+    function openTradeModal(assetId) {
+      selectedAsset = assets.find(a => a.id === assetId);
+      if (!selectedAsset) return;
+      
+      document.getElementById('modal-title').textContent = `Trade ${selectedAsset.symbol}`;
+      
+      const holding = holdings.find(h => h.symbol === selectedAsset.symbol);
+      const holdingQty = holding ? holding.quantity : 0;
+      const holdingValue = holding ? holding.quantity * selectedAsset.price : 0;
+      const holdingPL = holding ? (selectedAsset.price - holding.buy_price) * holding.quantity : 0;
+      
+      document.getElementById('modal-asset-info').innerHTML = `
+        <div class="flex items-center gap-4 mb-4">
+          <div class="w-16 h-16 rounded-2xl bg-slate-800 flex items-center justify-center text-3xl">${selectedAsset.icon}</div>
+          <div>
+            <div class="font-bold text-2xl">${selectedAsset.name}</div>
+            <div class="text-sm text-slate-400">${selectedAsset.symbol} â€¢ ${selectedAsset.type.toUpperCase()}</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+          <div>
+            <div class="text-slate-400 mb-1">Current Price</div>
+            <div class="mono font-bold text-lg">R$ ${formatPrice(selectedAsset.price)}</div>
+          </div>
+          <div>
+            <div class="text-slate-400 mb-1">24h Change</div>
+            <div class="mono font-bold text-lg ${selectedAsset.change24h >= 0 ? 'text-emerald-400' : 'text-red-400'}">
+              ${selectedAsset.change24h >= 0 ? '+' : ''}${selectedAsset.change24h.toFixed(2)}%
+            </div>
+          </div>
+          <div>
+            <div class="text-slate-400 mb-1">Holdings</div>
+            <div class="mono font-bold text-lg">${holdingQty}</div>
+          </div>
+          <div>
+            <div class="text-slate-400 mb-1">P/L</div>
+            <div class="mono font-bold text-lg ${holdingPL >= 0 ? 'text-emerald-400' : 'text-red-400'}">${holdingPL >= 0 ? '+' : ''}${formatCurrency(holdingPL)}</div>
+          </div>
+        </div>
+      `;
+      
+      if (selectedAsset.candlesticks && selectedAsset.candlesticks.length > 0) {
+        updateCandlestickChart();
+      }
+      
+      document.getElementById('trade-quantity').value = 1;
+      setTradeType('buy');
+      updateTradeTotal();
+      
+      document.getElementById('trade-modal').classList.remove('hidden');
+    }
+    
+    let candlestickChart = null;
+    let currentTimeframe = '1D';
+    
+    function changeTimeframe(tf) {
+      currentTimeframe = tf;
+      TradingEngine.currentTimeframe = tf;
+      
+      document.querySelectorAll('.timeframe-btn').forEach(btn => {
+        btn.className = 'timeframe-btn px-2 py-1 rounded text-xs glass hover:bg-slate-700';
+      });
+      event.target.classList.remove('glass', 'hover:bg-slate-700');
+      event.target.classList.add('bg-blue-600');
+      
+      updateCandlestickChart();
+    }
+    
+    function updateCandlestickChart() {
+      if (!selectedAsset) return;
+      
+      const ctx = document.getElementById('candlestick-chart');
+      if (!ctx) return;
+      
+      // Use price history for line chart (more reliable than candlesticks)
+      const prices = selectedAsset.priceHistory || [];
+      
+      // Safety check: ensure we have data
+      if (prices.length === 0) {
+        prices.push(selectedAsset.price);
+      }
+      
+      const labels = prices.map((_, i) => i);
+      
+      if (candlestickChart) {
+        candlestickChart.destroy();
+      }
+      
+      // Determine gradient colors based on overall trend
+      const firstPrice = prices[0] || selectedAsset.basePrice;
+      const lastPrice = prices[prices.length - 1] || selectedAsset.price;
+      const isUptrend = lastPrice >= firstPrice;
+      
+      candlestickChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: selectedAsset.symbol,
+            data: prices,
+            borderColor: isUptrend ? '#22c55e' : '#ef4444',
+            backgroundColor: isUptrend 
+              ? 'rgba(34, 197, 94, 0.1)' 
+              : 'rgba(239, 68, 68, 0.1)',
+            borderWidth: 2.5,
+            fill: true,
+            tension: 0.4,
+            pointRadius: 0,
+            pointHoverRadius: 6,
+            pointHoverBackgroundColor: isUptrend ? '#22c55e' : '#ef4444',
+            pointHoverBorderColor: '#fff',
+            pointHoverBorderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            intersect: false,
+            mode: 'index'
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: 'rgba(15, 23, 42, 0.95)',
+              titleColor: '#f8fafc',
+              bodyColor: '#cbd5e1',
+              borderColor: 'rgba(148, 163, 184, 0.2)',
+              borderWidth: 1,
+              padding: 12,
+              displayColors: false,
+              callbacks: {
+                label: function(context) {
+                  return 'Price: R$ ' + formatPrice(context.parsed.y);
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              display: true,
+              grid: { 
+                color: 'rgba(148, 163, 184, 0.08)',
+                drawBorder: false
+              },
+              ticks: { 
+                color: '#64748b',
+                maxTicksLimit: 8,
+                font: { size: 10 }
+              }
+            },
+            y: {
+              position: 'right',
+              grid: { 
+                color: 'rgba(148, 163, 184, 0.08)',
+                drawBorder: false
+              },
+              ticks: { 
+                color: '#64748b',
+                callback: function(value) {
+                  return 'R$ ' + formatPrice(value);
+                },
+                font: { size: 10 }
+              }
+            }
+          }
+        }
+      });
+      
+      // Update indicators
+      updateTechnicalIndicators();
+    }
+    
+    function updateTechnicalIndicators() {
+      if (!selectedAsset || !selectedAsset.priceHistory) return;
+      
+      const prices = selectedAsset.priceHistory;
+      
+      // RSI
+      const rsi = TradingEngine.calculateRSI(prices);
+      const rsiEl = document.getElementById('rsi-value');
+      rsiEl.textContent = rsi.toFixed(1);
+      if (rsi > 70) {
+        rsiEl.className = 'mono font-bold text-sm text-red-400';
+      } else if (rsi < 30) {
+        rsiEl.className = 'mono font-bold text-sm text-green-400';
+      } else {
+        rsiEl.className = 'mono font-bold text-sm text-blue-400';
+      }
+      
+      // MACD
+      const macd = TradingEngine.calculateMACD(prices);
+      const macdEl = document.getElementById('macd-value');
+      macdEl.textContent = macd.macd;
+      macdEl.className = `mono font-bold text-sm ${macd.macd > 0 ? 'text-green-400' : 'text-red-400'}`;
+      
+      // Volume
+      const volume = selectedAsset.volume || 0;
+      document.getElementById('volume-value').textContent = formatCurrency(volume);
+    }
+    
+    function closeTradeModal() {
+      document.getElementById('trade-modal').classList.add('hidden');
+      selectedAsset = null;
+    }
+    
+    function setTradeType(type) {
+      tradeType = type;
+      const buyBtn = document.getElementById('btn-buy');
+      const sellBtn = document.getElementById('btn-sell');
+      const executeBtn = document.getElementById('execute-trade-btn');
+      
+      if (type === 'buy') {
+        buyBtn.className = 'py-3 rounded-xl font-bold text-lg bg-gradient-to-r from-emerald-500 to-green-600 text-white shadow-lg';
+        sellBtn.className = 'py-3 rounded-xl font-bold text-lg glass text-slate-300';
+        executeBtn.textContent = 'Confirm Buy';
+        executeBtn.className = 'w-full py-4 rounded-2xl font-bold text-lg bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 transition shadow-xl';
+      } else {
+        sellBtn.className = 'py-3 rounded-xl font-bold text-lg bg-gradient-to-r from-red-500 to-pink-600 text-white shadow-lg';
+        buyBtn.className = 'py-3 rounded-xl font-bold text-lg glass text-slate-300';
+        executeBtn.textContent = 'Confirm Sell';
+        executeBtn.className = 'w-full py-4 rounded-2xl font-bold text-lg bg-gradient-to-r from-red-500 to-pink-600 hover:from-red-600 hover:to-pink-700 transition shadow-xl';
+      }
+      updateTradeTotal();
+    }
+    
+    function adjustQuantity(amount) {
+      const input = document.getElementById('trade-quantity');
+      let value = parseInt(input.value) || 0;
+      value = Math.max(1, value + amount);
+      input.value = value;
+      updateTradeTotal();
+    }
+    
+    function setPercentage(pct) {
+      if (!selectedAsset) return;
+      
+      let maxQty;
+      if (tradeType === 'buy') {
+        maxQty = Math.floor(gameState.balance / selectedAsset.price);
+      } else {
+        const holding = holdings.find(h => h.symbol === selectedAsset.symbol);
+        maxQty = holding ? holding.quantity : 0;
+      }
+      
+      const qty = Math.max(1, Math.floor(maxQty * (pct / 100)));
+      document.getElementById('trade-quantity').value = qty;
+      updateTradeTotal();
+    }
+    
+    function updateTradeTotal() {
+      if (!selectedAsset) return;
+      
+      const qty = parseInt(document.getElementById('trade-quantity').value) || 0;
+      const subtotal = qty * selectedAsset.price;
+      
+      // Calculate fees
+      const feeRate = TradingEngine.fees[selectedAsset.type] || 0.001;
+      const tradingFee = subtotal * feeRate;
+      
+      // Calculate spread cost
+      const spread = TradingEngine.calculateSpread(selectedAsset);
+      const spreadCost = spread * qty;
+      
+      // Calculate slippage for large orders
+      const slippage = TradingEngine.calculateSlippage(selectedAsset, qty, tradeType);
+      const slippageCost = subtotal * Math.abs(slippage);
+      
+      const total = tradeType === 'buy' 
+        ? subtotal + tradingFee + spreadCost + slippageCost
+        : subtotal - tradingFee - spreadCost;
+      
+      document.getElementById('trade-subtotal').textContent = formatCurrency(subtotal);
+      document.getElementById('trade-fee').textContent = formatCurrency(tradingFee);
+      document.getElementById('spread-cost').textContent = formatCurrency(spreadCost + slippageCost);
+      document.getElementById('trade-total').textContent = formatCurrency(total);
+    }
+    
+    async function executeTrade() {
+      if (!selectedAsset) return;
+      
+      const qty = parseInt(document.getElementById('trade-quantity').value) || 0;
+      if (qty <= 0) return;
+      
+      const subtotal = qty * selectedAsset.price;
+      const feeRate = TradingEngine.fees[selectedAsset.type] || 0.001;
+      const tradingFee = subtotal * feeRate;
+      const spread = TradingEngine.calculateSpread(selectedAsset);
+      const spreadCost = spread * qty;
+      const slippage = TradingEngine.calculateSlippage(selectedAsset, qty, tradeType);
+      const slippageCost = subtotal * Math.abs(slippage);
+      
+      const totalCost = tradeType === 'buy' 
+        ? subtotal + tradingFee + spreadCost + slippageCost
+        : subtotal - tradingFee - spreadCost;
+      
+      const btn = document.getElementById('execute-trade-btn');
+      
+      if (tradeType === 'buy') {
+        if (totalCost > gameState.balance) {
+          showNotification('Insufficient balance (including fees)!', 'error', 'ðŸ’°');
+          return;
+        }
+        
+        if (holdings.length >= 999) {
+          showNotification('Maximum holdings reached!', 'error', 'âš ï¸');
+          return;
+        }
+        
+        btn.disabled = true;
+        btn.textContent = 'Processing...';
+        
+        // Apply slippage to execution price
+        const executionPrice = selectedAsset.price * (1 + slippage);
+        
+        gameState.balance -= totalCost;
+        
+        const existingHolding = holdings.find(h => h.symbol === selectedAsset.symbol);
+        
+        if (existingHolding) {
+          const newQty = existingHolding.quantity + qty;
+          const newAvgPrice = ((existingHolding.quantity * existingHolding.buy_price) + (qty * executionPrice)) / newQty;
+          
+          const result = await window.dataSdk.update({
+            ...existingHolding,
+            quantity: newQty,
+            buy_price: newAvgPrice,
+            current_price: selectedAsset.price,
+            fees_paid: (existingHolding.fees_paid || 0) + tradingFee + spreadCost + slippageCost
+          });
+          
+          if (!result.isOk) {
+            gameState.balance += totalCost;
+            showNotification('Trade failed!', 'error', 'âŒ');
+            btn.disabled = false;
+            btn.textContent = 'Confirm Buy';
+            return;
+          }
+        } else {
+          const result = await window.dataSdk.create({
+            type: selectedAsset.type,
+            symbol: selectedAsset.symbol,
+            name: selectedAsset.name,
+            quantity: qty,
+            buy_price: executionPrice,
+            current_price: selectedAsset.price,
+            timestamp: new Date().toISOString(),
+            fees_paid: tradingFee + spreadCost + slippageCost,
+            entry_type: 'buy'
+          });
+          
+          if (!result.isOk) {
+            gameState.balance += totalCost;
+            showNotification('Trade failed!', 'error', 'âŒ');
+            btn.disabled = false;
+            btn.textContent = 'Confirm Buy';
+            return;
+          }
+        }
+        
+        gameState.totalTrades++;
+  calculateStats();
+  updateUI();
+  updatePortfolioDisplay();
+        addXP(Math.floor(total / 10000));
+        showNotification(`Bought ${qty} ${selectedAsset.symbol}!`, 'success', 'ðŸŽ‰');
+        
+      } else {
+        const holding = holdings.find(h => h.symbol === selectedAsset.symbol);
+        if (!holding || holding.quantity < qty) {
+          showNotification('Insufficient holdings!', 'error', 'ðŸ“‰');
+          return;
+        }
+        
+        btn.disabled = true;
+        btn.textContent = 'Processing...';
+        
+        const profit = (selectedAsset.price - holding.buy_price) * qty;
+        gameState.balance += total;
+        
+        if (profit > 0) gameState.wins++;
+        
+        if (holding.quantity === qty) {
+          const result = await window.dataSdk.delete(holding);
+          if (!result.isOk) {
+            gameState.balance -= totalCost;
+            showNotification('Trade failed!', 'error', 'âŒ');
+            btn.disabled = false;
+            btn.textContent = 'Confirm Sell';
+            return;
+          }
+        } else {
+          const result = await window.dataSdk.update({
+            ...holding,
+            quantity: holding.quantity - qty,
+            current_price: selectedAsset.price,
+            fees_paid: (holding.fees_paid || 0) + tradingFee + spreadCost
+          });
+          if (!result.isOk) {
+            gameState.balance -= totalCost;
+            showNotification('Trade failed!', 'error', 'âŒ');
+            btn.disabled = false;
+            btn.textContent = 'Confirm Sell';
+            return;
+          }
+        }
+        
+        gameState.totalTrades++;
+  calculateStats();
+  updateUI();
+  updatePortfolioDisplay();
+        addXP(Math.floor(Math.abs(profit) / 5000));
+        showNotification(`Sold ${qty} ${selectedAsset.symbol} (${profit >= 0 ? '+' : ''}${formatCurrency(profit)})!`, profit >= 0 ? 'success' : 'warning', profit >= 0 ? 'ðŸ’°' : 'ðŸ“Š');
+      }
+      
+      btn.disabled = false;
+      btn.textContent = tradeType === 'buy' ? 'Confirm Buy' : 'Confirm Sell';
+      
+      updateUI();
+      closeTradeModal();
+    }
+    
+    function updatePortfolioDisplay() {
+      const container = document.getElementById('holdings-list');
+      
+      if (holdings.length === 0) {
+        container.innerHTML = `
+          <div class="text-center text-slate-400 py-8">
+            <div class="text-4xl mb-2">ðŸ“­</div>
+            <p>No holdings yet. Start trading!</p>
+          </div>
+        `;
+        return;
+      }
+      
+      container.innerHTML = holdings.map(holding => {
+        const asset = assets.find(a => a.symbol === holding.symbol);
+        const currentPrice = asset ? asset.price : holding.current_price;
+        const value = holding.quantity * currentPrice;
+        const pl = (currentPrice - holding.buy_price) * holding.quantity;
+        const plPercent = ((currentPrice - holding.buy_price) / holding.buy_price) * 100;
+        const isPositive = pl >= 0;
+        
+        return `
+          <div class="glass rounded-2xl p-4 flex items-center justify-between">
+            <div class="flex items-center gap-4">
+              <div class="w-12 h-12 rounded-xl bg-slate-800 flex items-center justify-center text-2xl">
+                ${asset ? asset.icon : 'ðŸ“Š'}
+              </div>
+              <div>
+                <div class="font-bold text-lg">${holding.symbol}</div>
+                <div class="text-sm text-slate-400">${holding.quantity} units @ R$ ${formatPrice(holding.buy_price)}</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="mono font-bold text-lg">${formatCurrency(value)}</div>
+              <div class="mono text-sm ${isPositive ? 'text-emerald-400' : 'text-red-400'}">
+                ${isPositive ? '+' : ''}${formatCurrency(pl)} (${plPercent.toFixed(2)}%)
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+    
+    function calculateStats() {
+      let portfolioValue = 0;
+      let totalPL = 0;
+      
+      holdings.forEach(holding => {
+        const asset = assets.find(a => a.symbol === holding.symbol);
+        const currentPrice = asset ? asset.price : holding.current_price;
+        const value = holding.quantity * currentPrice;
+        const cost = holding.quantity * holding.buy_price;
+        
+        portfolioValue += value;
+        totalPL += (value - cost);
+      });
+      
+      gameState.portfolioValue = portfolioValue;
+      gameState.totalPL = totalPL;
+    }
+    
+    function updateUI() {
+      document.getElementById('balance-display').textContent = formatCurrency(gameState.balance);
+      document.getElementById('portfolio-value').textContent = formatCurrency(gameState.portfolioValue);
+      
+      const plElement = document.getElementById('total-pl');
+      plElement.textContent = (gameState.totalPL >= 0 ? '+' : '') + formatCurrency(gameState.totalPL);
+      plElement.className = `mono text-sm font-bold ${gameState.totalPL >= 0 ? 'text-emerald-400' : 'text-red-400'}`;
+      
+      document.getElementById('total-trades').textContent = gameState.totalTrades;
+      
+      const winRate = gameState.totalTrades > 0 ? (gameState.wins / gameState.totalTrades * 100) : 0;
+      document.getElementById('win-rate').textContent = winRate.toFixed(1) + '%';
+      
+      const netWorth = gameState.balance + gameState.portfolioValue;
+      document.getElementById('net-worth').textContent = formatCurrency(netWorth);
+      
+      document.getElementById('player-level').textContent = gameState.level;
+      document.getElementById('xp-text').textContent = `${gameState.xp}/${gameState.xpToNext} XP`;
+      document.getElementById('xp-bar').style.width = `${(gameState.xp / gameState.xpToNext) * 100}%`;
+      
+      // Update market sentiment
+      const sentiment = TradingEngine.marketTrend;
+      const sentimentValue = (sentiment + 1) * 50;
+      document.getElementById('sentiment-bar').style.width = `${sentimentValue}%`;
+      
+      if (sentiment > 0.3) {
+        document.getElementById('sentiment-text').textContent = 'Bullish';
+        document.getElementById('market-sentiment-emoji').textContent = 'ðŸ˜Š';
+      } else if (sentiment < -0.3) {
+        document.getElementById('sentiment-text').textContent = 'Bearish';
+        document.getElementById('market-sentiment-emoji').textContent = 'ðŸ˜°';
+      } else {
+        document.getElementById('sentiment-text').textContent = 'Neutral';
+        document.getElementById('market-sentiment-emoji').textContent = 'ðŸ“Š';
+      }
+      
+      // Update Fear & Greed
+      const fg = TradingEngine.fearGreedIndex;
+      document.getElementById('fear-greed-value').textContent = Math.round(fg);
+      
+      let fgLabel = 'Neutral';
+      let fgColor = 'text-amber-400';
+      if (fg < 25) { fgLabel = 'Extreme Fear'; fgColor = 'text-red-400'; }
+      else if (fg < 45) { fgLabel = 'Fear'; fgColor = 'text-orange-400'; }
+      else if (fg < 55) { fgLabel = 'Neutral'; fgColor = 'text-amber-400'; }
+      else if (fg < 75) { fgLabel = 'Greed'; fgColor = 'text-lime-400'; }
+      else { fgLabel = 'Extreme Greed'; fgColor = 'text-emerald-400'; }
+      
+      document.getElementById('fear-greed-label').textContent = fgLabel;
+      document.getElementById('fear-greed-label').className = `text-sm font-medium ${fgColor}`;
+      document.getElementById('fear-greed-value').className = `text-4xl font-bold mono ${fgColor}`;
+      
+      // Update volatility indicator
+      if (TradingEngine.highVolPeriod) {
+        document.getElementById('volatility-status').textContent = 'HIGH';
+        document.getElementById('volatility-status').className = 'text-2xl font-bold mono text-red-400';
+        document.getElementById('volatility-indicator').textContent = 'âš¡';
+        document.getElementById('volatility-desc').textContent = 'Elevated market volatility detected';
+      } else {
+        document.getElementById('volatility-status').textContent = 'NORMAL';
+        document.getElementById('volatility-status').className = 'text-2xl font-bold mono text-blue-400';
+        document.getElementById('volatility-indicator').textContent = 'ðŸ“Š';
+        document.getElementById('volatility-desc').textContent = 'Standard market conditions';
+      }
+    }
+    
+    function addXP(amount) {
+      gameState.xp += amount;
+      
+      while (gameState.xp >= gameState.xpToNext) {
+        gameState.xp -= gameState.xpToNext;
+        gameState.level++;
+        gameState.xpToNext = Math.floor(gameState.xpToNext * 1.5);
+        showNotification(`ðŸŽ‰ Level Up! You're now level ${gameState.level}!`, 'success', 'â­');
+      }
+      
+      updateUI();
+    }
+    
+    function showNotification(message, type = 'info', icon = 'ðŸ“°') {
+      const toast = document.getElementById('news-toast');
+      const text = document.getElementById('news-text');
+      const iconEl = document.getElementById('toast-icon');
+      const category = document.getElementById('toast-category');
+      
+      iconEl.textContent = icon;
+      text.textContent = message;
+      text.className = `text-sm font-medium ${type === 'success' ? 'text-emerald-400' : type === 'error' ? 'text-red-400' : type === 'warning' ? 'text-amber-400' : 'text-slate-200'}`;
+      category.textContent = type === 'success' ? 'Success' : type === 'error' ? 'Error' : type === 'warning' ? 'Warning' : 'Info';
+      
+      toast.classList.remove('translate-y-full');
+      
+      setTimeout(() => {
+        toast.classList.add('translate-y-full');
+      }, 4000);
+    }
+    
+    function hideNews() {
+      document.getElementById('news-toast').classList.add('translate-y-full');
+    }
+    
+    // ============================================
+    // TICKER & MARKET UPDATES
+    // ============================================
+    
+    function updateMarketSessions() {
+      const marketStatus = TradingEngine.checkMarketHours();
+      
+      // Update header status
+      const statusDot = document.getElementById('market-status-dot');
+      const statusText = document.getElementById('market-status-text');
+      const currentSession = document.getElementById('current-session');
+      
+      if (marketStatus.anyOpen) {
+        statusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        statusText.textContent = 'LIVE';
+        statusText.className = 'text-xs font-medium text-emerald-400';
+        currentSession.textContent = `${marketStatus.activeSession} Market`;
+        currentSession.className = 'text-xs font-bold text-emerald-400';
+      } else {
+        statusDot.className = 'w-2 h-2 rounded-full bg-slate-500';
+        statusText.textContent = 'CLOSED';
+        statusText.className = 'text-xs font-medium text-slate-400';
+        currentSession.textContent = 'Pre-Market';
+        currentSession.className = 'text-xs font-bold text-slate-400';
+      }
+      
+      // Update session cards
+      updateSessionCard('asia', TradingEngine.sessions.asia.active);
+      updateSessionCard('europe', TradingEngine.sessions.europe.active);
+      updateSessionCard('us', TradingEngine.sessions.us.active);
+    }
+    
+    function updateSessionCard(sessionId, isActive) {
+      const card = document.getElementById(`session-${sessionId}`);
+      const status = card.querySelector('.session-status');
+      
+      if (isActive) {
+        card.className = 'market-session glass rounded-xl p-3 border-2 transition active';
+        status.textContent = 'Open';
+        status.className = 'session-status text-xs px-2 py-0.5 rounded-full bg-emerald-500 text-white';
+      } else {
+        card.className = 'market-session glass rounded-xl p-3 border-2 transition closed';
+        status.textContent = 'Closed';
+        status.className = 'session-status text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-300';
+      }
+    }
+    
+    function updateTicker() {
+      const content = assets.slice(0, 12).map(asset => {
+        const changeClass = asset.change24h >= 0 ? 'text-emerald-400' : 'text-red-400';
+        const arrow = asset.change24h >= 0 ? 'â–²' : 'â–¼';
+        return `
+          <span class="flex items-center gap-2">
+            <span class="text-lg">${asset.icon}</span>
+            <span class="font-semibold">${asset.symbol}</span>
+            <span class="mono">R$ ${formatPrice(asset.price)}</span>
+            <span class="mono ${changeClass}">${arrow}${Math.abs(asset.change24h).toFixed(2)}%</span>
+          </span>
+        `;
+      }).join('');
+      
+      document.getElementById('ticker-content').innerHTML = content;
+      document.getElementById('ticker-content-copy').innerHTML = content;
+    }
+    
+    function updateMarketPrices() {
+      // Update volatility regime (GARCH clustering)
+      TradingEngine.updateVolatilityRegime();
+      
+      // Apply market correlation between assets
+      TradingEngine.applyMarketCorrelation(assets);
+      
+      assets.forEach(asset => {
+        TradingEngine.updateAssetPrice(asset);
+      });
+      
+      document.querySelectorAll('.price-value').forEach(el => {
+        const assetId = el.dataset.asset;
+        const asset = assets.find(a => a.id === assetId);
+        if (asset) {
+          el.textContent = `R$ ${formatPrice(asset.price)}`;
+          
+          if (asset.previousPrice) {
+            el.classList.remove('price-up', 'price-down');
+            if (asset.price > asset.previousPrice) {
+              el.classList.add('price-up');
+            } else if (asset.price < asset.previousPrice) {
+              el.classList.add('price-down');
+            }
+          }
+        }
+      });
+      
+      holdings.forEach(holding => {
+        const asset = assets.find(a => a.symbol === holding.symbol);
+        if (asset) {
+          holding.current_price = asset.price;
+        }
+      });
+      
+      calculateStats();
+      updateUI();
+      updateTicker();
+      updateMarketSessions();
+      
+      if (!document.getElementById('panel-portfolio').classList.contains('hidden')) {
+        updatePortfolioDisplay();
+      }
+      
+      // Random news events (reduced frequency for realism)
+      if (Math.random() < 0.03) {
+        const randomAsset = assets[Math.floor(Math.random() * assets.length)];
+        const news = TradingEngine.triggerAssetNews(randomAsset);
+        showNotification(news.text, news.impact > 0 ? 'success' : 'warning', news.icon);
+      }
+      
+      // Market-wide events (very rare)
+      if (Math.random() < 0.008) {
+        const event = TradingEngine.triggerMarketEvent();
+        showNotification(`${event.emoji} ${event.name}`, 'info', 'ðŸŒ');
+      }
+      
+      TradingEngine.updateFearGreed();
+    }
+    
+    // ============================================
+    // ORDER BOOK
+    // ============================================
+    
+    function updateOrderBook() {
+      const assetSymbol = document.getElementById('orderbook-asset').value;
+      const asset = assets.find(a => a.symbol === assetSymbol);
+      if (!asset) return;
+      
+      const asksList = document.getElementById('asks-list');
+      const bidsList = document.getElementById('bids-list');
+      
+      // Generate fake order book
+      const asks = [];
+      const bids = [];
+      
+      for (let i = 0; i < 8; i++) {
+        const askPrice = asset.price * (1 + (i * 0.001));
+        const askAmount = Math.random() * 100 + 10;
+        asks.push({ price: askPrice, amount: askAmount, total: askPrice * askAmount });
+        
+        const bidPrice = asset.price * (1 - (i * 0.001));
+        const bidAmount = Math.random() * 100 + 10;
+        bids.push({ price: bidPrice, amount: bidAmount, total: bidPrice * bidAmount });
+      }
+      
+      asksList.innerHTML = asks.reverse().map(ask => `
+        <div class="order-book-row flex justify-between text-sm mono px-2 py-1 rounded cursor-pointer transition">
+          <span class="text-red-400">${formatPrice(ask.price)}</span>
+          <span class="text-slate-400">${ask.amount.toFixed(2)}</span>
+          <span class="text-slate-500">${formatCurrency(ask.total)}</span>
+        </div>
+      `).join('');
+      
+      bidsList.innerHTML = bids.map(bid => `
+        <div class="order-book-row flex justify-between text-sm mono px-2 py-1 rounded cursor-pointer transition">
+          <span class="text-green-400">${formatPrice(bid.price)}</span>
+          <span class="text-slate-400">${bid.amount.toFixed(2)}</span>
+          <span class="text-slate-500">${formatCurrency(bid.total)}</span>
+        </div>
+      `).join('');
+      
+      const spread = asks[asks.length - 1].price - bids[0].price;
+      document.getElementById('spread-value').textContent = `R$ ${formatPrice(spread)}`;
+      
+      // Update pressure bars
+      const buyPressure = 45 + Math.random() * 20;
+      const sellPressure = 100 - buyPressure;
+      
+      document.getElementById('buy-pressure').textContent = `${buyPressure.toFixed(0)}%`;
+      document.getElementById('sell-pressure').textContent = `${sellPressure.toFixed(0)}%`;
+      document.getElementById('buy-pressure-bar').style.width = `${buyPressure}%`;
+      document.getElementById('sell-pressure-bar').style.width = `${sellPressure}%`;
+    }
+    
+    // ============================================
+    // LEADERBOARD
+    // ============================================
+    
+    function renderLeaderboard() {
+      const fakeLeaders = [
+        { name: 'KingRifkyâ˜ ï¸', avatar: 'ðŸ‘‘', value: 45820000, change: 358 },
+        { name: 'WallStreetWolf', avatar: 'ðŸº', value: 38450000, change: 285 },
+        { name: 'DiamondHands', avatar: 'ðŸ’Ž', value: 31200000, change: 212 },
+        { name: 'TradeMaster', avatar: 'ðŸ“ˆ', value: 28750000, change: 188 },
+        { name: 'BullRunner', avatar: 'ðŸ“˜', value: 24100000, change: 141 },
+        { name: 'You', avatar: 'â­', value: gameState.balance + gameState.portfolioValue, change: ((gameState.balance + gameState.portfolioValue - 10000000) / 10000000 * 100), isPlayer: true }
+      ];
+      
+      fakeLeaders.sort((a, b) => b.value - a.value);
+      
+      const container = document.getElementById('leaderboard-list');
+      container.innerHTML = fakeLeaders.slice(3).map((leader, index) => `
+        <div class="flex items-center gap-4 p-4 rounded-2xl ${leader.isPlayer ? 'glass-strong border-2 border-blue-500/50' : 'glass'}">
+          <div class="w-10 h-10 rounded-xl ${index + 4 < 10 ? 'bg-gradient-to-br from-slate-700 to-slate-800' : 'bg-slate-800'} flex items-center justify-center font-bold">
+            ${index + 4}
+          </div>
+          <div class="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center text-2xl">
+            ${leader.avatar}
+          </div>
+          <div class="flex-1">
+            <div class="font-bold ${leader.isPlayer ? 'text-blue-400' : ''}">${leader.name}</div>
+            <div class="mono text-sm text-slate-400">${formatCurrency(leader.value)}</div>
+          </div>
+          <div class="mono font-medium ${leader.change >= 0 ? 'text-emerald-400' : 'text-red-400'}">
+            ${leader.change >= 0 ? '+' : ''}${leader.change.toFixed(1)}%
+          </div>
+        </div>
+      `).join('');
+    }
+    
+    function changeLeaderboardPeriod(period) {
+      renderLeaderboard();
+    }
+    
+    function openLesson(lessonId) {
+      showNotification('ðŸ“š Complete more trades to unlock this lesson!', 'info', 'ðŸŽ“');
+    }
+    
+    function updateLeverageDisplay(value) {
+      document.getElementById('leverage-display').textContent = `${value}x Leverage`;
+    }
+    
+    // ============================================
+    // CONFIG CHANGE HANDLER
+    // ============================================
+    
+    async function onConfigChange(cfg) {
+      config = { ...defaultConfig, ...cfg };
+      
+      document.getElementById('game-title').textContent = config.game_title || defaultConfig.game_title;
+      document.getElementById('welcome-text').textContent = config.welcome_text || defaultConfig.welcome_text;
+    }
+    
+    // ============================================
+    // INITIALIZATION
+    // ============================================
+    
+    async function init() {
+      if (window.elementSdk) {
+        window.elementSdk.init({
+          defaultConfig,
+          onConfigChange,
+          mapToCapabilities: (cfg) => ({
+            recolorables: [
+              {
+                get: () => cfg.background_color || defaultConfig.background_color,
+                set: (v) => { cfg.background_color = v; window.elementSdk.setConfig({ background_color: v }); }
+              },
+              {
+                get: () => cfg.surface_color || defaultConfig.surface_color,
+                set: (v) => { cfg.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); }
+              },
+              {
+                get: () => cfg.text_color || defaultConfig.text_color,
+                set: (v) => { cfg.text_color = v; window.elementSdk.setConfig({ text_color: v }); }
+              },
+              {
+                get: () => cfg.accent_color || defaultConfig.accent_color,
+                set: (v) => { cfg.accent_color = v; window.elementSdk.setConfig({ accent_color: v }); }
+              },
+              {
+                get: () => cfg.success_color || defaultConfig.success_color,
+                set: (v) => { cfg.success_color = v; window.elementSdk.setConfig({ success_color: v }); }
+              }
+            ],
+            borderables: [],
+            fontEditable: undefined,
+            fontSizeable: undefined
+          }),
+          mapToEditPanelValues: (cfg) => new Map([
+            ['game_title', cfg.game_title || defaultConfig.game_title],
+            ['welcome_text', cfg.welcome_text || defaultConfig.welcome_text]
+          ])
+        });
+      }
+      
+      if (window.dataSdk) {
+        const result = await window.dataSdk.init(dataHandler);
+        if (!result.isOk) {
+          console.error('Failed to initialize Data SDK');
+        }
+      }
+      
+      renderAssets();
+      updateTicker();
+      renderLeaderboard();
+      updateUI();
+      
+      setInterval(updateMarketPrices, 3000);
+      setInterval(renderLeaderboard, 15000);
+      setInterval(() => {
+        if (!document.getElementById('panel-orderbook').classList.contains('hidden')) {
+          updateOrderBook();
+        }
+      }, 2000);
+    }
+    
+    init();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9c713136d32dba2f',t:'MTc2OTk0NjIxOC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script>
+<!-- ================= FIX EXECUTE TRADE ================= -->
+<script>
+let isExecutingTrade = false;
+
+function executeTrade() {
+  if (isExecutingTrade || !selectedAsset) return;
+  isExecutingTrade = true;
+
+  const qty = Number(document.getElementById("trade-quantity").value);
+  if (!qty || qty <= 0) {
+    alert("Quantity tidak valid");
+    isExecutingTrade = false;
+    return;
+  }
+
+  const price = selectedAsset.price;
+  const subtotal = price * qty;
+  const feeRate = TradingEngine.fees[selectedAsset.type] || 0.002;
+  const fee = subtotal * feeRate;
+  const spread = TradingEngine.calculateSpread(selectedAsset);
+  const total = subtotal + fee + spread;
+
+  if (tradeType === "buy") {
+    if (gameState.balance < total) {
+      alert("Saldo tidak cukup!");
+      isExecutingTrade = false;
+      return;
+    }
+
+    gameState.balance -= total;
+
+    let h = holdings.find(x => x.symbol === selectedAsset.symbol);
+    if (!h) {
+      h = { symbol: selectedAsset.symbol, name: selectedAsset.name, quantity: 0, buy_price: 0 };
+      holdings.push(h);
+    }
+
+    h.buy_price = ((h.buy_price * h.quantity) + subtotal) / (h.quantity + qty);
+    h.quantity += qty;
+  }
+
+  if (tradeType === "sell") {
+    let h = holdings.find(x => x.symbol === selectedAsset.symbol);
+    if (!h || h.quantity < qty) {
+      alert("Asset tidak cukup!");
+      isExecutingTrade = false;
+      return;
+    }
+
+    h.quantity -= qty;
+    gameState.balance += subtotal - fee - spread;
+    if (h.quantity === 0) holdings = holdings.filter(x => x.quantity > 0);
+  }
+
+  gameState.totalTrades++;
+  calculateStats();
+  updateUI();
+  updatePortfolioDisplay();
+  document.getElementById("balance-display").innerText =
+    "R$ " + gameState.balance.toLocaleString();
+
+  setTimeout(() => {
+    closeTradeModal();
+    isExecutingTrade = false;
+  }, 400);
+}
+</script>
+
+<!-- =============================================== -->
+<!-- ENHANCEMENT SCRIPTS - NEW FEATURES -->
+<!-- =============================================== -->
+<script>
+// ============================================
+// GLOBAL ENHANCEMENT VARIABLES
+// ============================================
+let soundEnabled = true;
+let priceAlerts = [];
+let unlockedAchievements = [];
+let newsEventActive = false;
+
+// ============================================
+// SAVE/LOAD SYSTEM
+// ============================================
+function saveGameState() {
+  try {
+    const saveData = {
+      gameState: gameState,
+      holdings: holdings,
+      priceAlerts: priceAlerts,
+      unlockedAchievements: unlockedAchievements,
+      soundEnabled: soundEnabled,
+      timestamp: Date.now(),
+      version: '2.0'
+    };
+    
+    localStorage.setItem('tradingSimulator_saveData', JSON.stringify(saveData));
+    showEnhancedNotification('ðŸ’¾ Game saved successfully!', 'success', 'âœ“');
+    sounds.alert();
+    return true;
+  } catch (e) {
+    console.error('Save failed:', e);
+    showEnhancedNotification('Failed to save game', 'error');
+    return false;
+  }
+}
+
+function loadGameState() {
+  try {
+    const savedData = localStorage.getItem('tradingSimulator_saveData');
+    if (!savedData) {
+      return false;
+    }
+    
+    const saveData = JSON.parse(savedData);
+    
+    // Restore game state
+    if (saveData.gameState) {
+      Object.assign(gameState, saveData.gameState);
+    }
+    
+    // Restore holdings
+    if (saveData.holdings) {
+      holdings = saveData.holdings;
+    }
+    
+    // Restore alerts
+    if (saveData.priceAlerts) {
+      priceAlerts = saveData.priceAlerts;
+    }
+    
+    // Restore achievements
+    if (saveData.unlockedAchievements) {
+      unlockedAchievements = saveData.unlockedAchievements;
+    }
+    
+    // Restore sound setting
+    if (saveData.soundEnabled !== undefined) {
+      soundEnabled = saveData.soundEnabled;
+      document.getElementById('sound-icon').textContent = soundEnabled ? 'ðŸ”Š' : 'ðŸ”‡';
+    }
+    
+    // Update UI
+    updateUI();
+    updatePortfolioDisplay();
+    updateXPDisplay();
+    renderAchievements();
+    renderPriceAlerts();
+    
+    const saveAge = Math.floor((Date.now() - saveData.timestamp) / 1000 / 60);
+    showEnhancedNotification(`ðŸ“‚ Game loaded! (${saveAge} minutes ago)`, 'success', 'âœ“');
+    sounds.alert();
+    
+    return true;
+  } catch (e) {
+    console.error('Load failed:', e);
+    showEnhancedNotification('Failed to load saved game', 'error');
+    return false;
+  }
+}
+
+function resetGameState() {
+  if (confirm('Are you sure you want to RESET ALL PROGRESS? This cannot be undone!')) {
+    if (confirm('Really sure? All your trades, achievements, and balance will be lost!')) {
+      localStorage.removeItem('tradingSimulator_saveData');
+      location.reload();
+    }
+  }
+}
+
+function exportSaveData() {
+  try {
+    const saveData = {
+      gameState: gameState,
+      holdings: holdings,
+      priceAlerts: priceAlerts,
+      unlockedAchievements: unlockedAchievements,
+      timestamp: Date.now(),
+      version: '2.0'
+    };
+    
+    const dataStr = JSON.stringify(saveData, null, 2);
+    const dataBlob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(dataBlob);
+    
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `trading_save_${Date.now()}.json`;
+    link.click();
+    
+    showEnhancedNotification('ðŸ’¾ Save exported to file!', 'success');
+  } catch (e) {
+    console.error('Export failed:', e);
+    showEnhancedNotification('Failed to export save', 'error');
+  }
+}
+
+function importSaveData(fileInput) {
+  const file = fileInput.files[0];
+  if (!file) return;
+  
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const saveData = JSON.parse(e.target.result);
+      localStorage.setItem('tradingSimulator_saveData', JSON.stringify(saveData));
+      showEnhancedNotification('ðŸ“‚ Save imported! Reloading...', 'success');
+      setTimeout(() => location.reload(), 1000);
+    } catch (err) {
+      console.error('Import failed:', err);
+      showEnhancedNotification('Invalid save file!', 'error');
+    }
+  };
+  reader.readAsText(file);
+}
+
+// Auto-save every 60 seconds
+setInterval(() => {
+  saveGameState();
+}, 60000);
+
+// Save on page unload
+window.addEventListener('beforeunload', () => {
+  saveGameState();
+});
+
+// ============================================
+// SOUND EFFECTS SYSTEM
+// ============================================
+const sounds = {
+  buy: () => soundEnabled && playTone(800, 0.1),
+  sell: () => soundEnabled && playTone(600, 0.1),
+  profit: () => soundEnabled && playTone(1000, 0.2),
+  loss: () => soundEnabled && playTone(400, 0.2),
+  achievement: () => soundEnabled && playTone(1200, 0.3),
+  alert: () => soundEnabled && playTone(900, 0.15),
+  levelup: () => soundEnabled && playTone(1400, 0.25)
+};
+
+function playTone(frequency, duration) {
+  try {
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+    
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    
+    oscillator.frequency.value = frequency;
+    oscillator.type = 'sine';
+    
+    gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+    
+    oscillator.start(audioContext.currentTime);
+    oscillator.stop(audioContext.currentTime + duration);
+  } catch(e) {
+    console.log('Audio not supported');
+  }
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  document.getElementById('sound-icon').textContent = soundEnabled ? 'ðŸ”Š' : 'ðŸ”‡';
+  showEnhancedNotification(soundEnabled ? 'Sound enabled' : 'Sound muted', 'info');
+  if (soundEnabled) sounds.alert();
+}
+
+// ============================================
+// ACHIEVEMENTS SYSTEM
+// ============================================
+const achievementsList = [
+  { id: 'first_trade', name: 'First Trade', icon: 'ðŸŽ¯', desc: 'Complete your first trade', check: () => gameState.totalTrades >= 1 },
+  { id: 'ten_trades', name: 'Active Trader', icon: 'ðŸ“ˆ', desc: 'Complete 10 trades', check: () => gameState.totalTrades >= 10 },
+  { id: 'first_profit', name: 'In The Green', icon: 'ðŸ’°', desc: 'Make your first profitable trade', check: () => gameState.bestTrade > 0 },
+  { id: 'millionaire', name: 'Millionaire', icon: 'ðŸ’Ž', desc: 'Reach R$ 15M portfolio value', check: () => (gameState.balance + gameState.portfolioValue) >= 15000000 },
+  { id: 'level_5', name: 'Expert', icon: 'â­', desc: 'Reach level 5', check: () => gameState.level >= 5 },
+  { id: 'fifty_trades', name: 'Day Trader', icon: 'ðŸ”¥', desc: 'Complete 50 trades', check: () => gameState.totalTrades >= 50 },
+  { id: 'diversified', name: 'Diversified', icon: 'ðŸŒˆ', desc: 'Hold 5 different assets', check: () => holdings.length >= 5 },
+  { id: 'high_roller', name: 'High Roller', icon: 'ðŸŽ°', desc: 'Make a single trade worth R$ 1M', unlocked: false },
+  { id: 'win_streak', name: 'Hot Streak', icon: 'ðŸŽ²', desc: '5 profitable trades in a row', unlocked: false }
+];
+
+function checkAchievements() {
+  achievementsList.forEach(achievement => {
+    if (!unlockedAchievements.includes(achievement.id) && achievement.check && achievement.check()) {
+      unlockAchievement(achievement);
+    }
+  });
+  renderAchievements();
+}
+
+function unlockAchievement(achievement) {
+  unlockedAchievements.push(achievement.id);
+  sounds.achievement();
+  
+  document.getElementById('achievement-icon').textContent = achievement.icon;
+  document.getElementById('achievement-title').textContent = achievement.name;
+  document.getElementById('achievement-desc').textContent = achievement.desc;
+  document.getElementById('achievement-popup').classList.remove('hidden');
+  
+  // XP Bonus
+  gameState.xp += 200;
+  updateXPDisplay();
+  
+  setTimeout(() => {
+    document.getElementById('achievement-popup').classList.add('hidden');
+  }, 5000);
+}
+
+function closeAchievement() {
+  document.getElementById('achievement-popup').classList.add('hidden');
+}
+
+function renderAchievements() {
+  const container = document.getElementById('achievements-grid');
+  if (!container) return;
+  
+  container.innerHTML = achievementsList.map(a => {
+    const unlocked = unlockedAchievements.includes(a.id);
+    return `
+      <div class="glass rounded-xl p-3 text-center transition ${unlocked ? 'pulse-glow' : 'opacity-30'}" title="${a.desc}">
+        <div class="text-3xl mb-1">${a.icon}</div>
+        <div class="text-[10px] text-slate-400 font-medium">${a.name}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ============================================
+// ENHANCED NOTIFICATION SYSTEM
+// ============================================
+function showEnhancedNotification(message, type = 'info', icon = null) {
+  const container = document.getElementById('notification-container');
+  if (!container) return;
+  
+  const colors = {
+    success: 'border-emerald-500 bg-emerald-500/10',
+    error: 'border-red-500 bg-red-500/10',
+    info: 'border-blue-500 bg-blue-500/10',
+    warning: 'border-yellow-500 bg-yellow-500/10'
+  };
+  
+  const icons = {
+    success: 'âœ“',
+    error: 'âœ•',
+    info: 'â„¹',
+    warning: 'âš '
+  };
+  
+  const notif = document.createElement('div');
+  notif.className = `glass-strong rounded-xl p-4 border-l-4 ${colors[type]} notification-enter shadow-lg`;
+  notif.innerHTML = `
+    <div class="flex items-center gap-3">
+      <div class="text-xl">${icon || icons[type]}</div>
+      <div class="flex-1 text-sm font-medium">${message}</div>
+    </div>
+  `;
+  
+  container.appendChild(notif);
+  
+  setTimeout(() => {
+    notif.style.opacity = '0';
+    notif.style.transform = 'translateX(400px)';
+    setTimeout(() => notif.remove(), 300);
+  }, 3000);
+}
+
+// ============================================
+// NEWS EVENTS SYSTEM
+// ============================================
+const newsTemplates = [
+  { title: 'Fed Announces Interest Rate Decision', content: 'Market volatility expected to increase', impact: 2.0 },
+  { title: 'Tech Giants Report Strong Earnings', content: 'Stock markets rally on positive news', impact: 1.5 },
+  { title: 'Crypto Regulation Bill Proposed', content: 'Digital assets face uncertainty', impact: 2.2 },
+  { title: 'Global Economic Growth Slows', content: 'Investors shift to safe havens', impact: 1.8 },
+  { title: 'Major Company Announces Merger', content: 'Market reacts to corporate consolidation', impact: 1.6 },
+  { title: 'Breaking: Flash Crash in Crypto Markets', content: 'Bitcoin drops 15% in minutes', impact: 3.0 },
+  { title: 'Central Bank Intervenes in Currency Markets', content: 'Forex traders brace for impact', impact: 2.5 }
+];
+
+function triggerNewsEvent() {
+  if (newsEventActive) return;
+  
+  const news = newsTemplates[Math.floor(Math.random() * newsTemplates.length)];
+  newsEventActive = true;
+  
+  document.getElementById('news-title').textContent = news.title;
+  document.getElementById('news-content').textContent = news.content;
+  document.getElementById('news-banner').classList.remove('hidden');
+  
+  // Apply temporary volatility boost to all assets
+  if (typeof TradingEngine !== 'undefined') {
+    const originalVol = {...TradingEngine.volatility};
+    Object.keys(TradingEngine.volatility).forEach(key => {
+      TradingEngine.volatility[key] *= news.impact;
+    });
+    
+    // Restore after 30 seconds
+    setTimeout(() => {
+      TradingEngine.volatility = originalVol;
+    }, 30000);
+  }
+  
+  sounds.alert();
+  showEnhancedNotification(`ðŸ“° ${news.title}`, 'warning', 'ðŸ“°');
+  
+  setTimeout(() => {
+    closeNewsBanner();
+  }, 10000);
+}
+
+function closeNewsBanner() {
+  document.getElementById('news-banner').classList.add('hidden');
+  newsEventActive = false;
+}
+
+// Trigger news events randomly
+setInterval(() => {
+  if (Math.random() < 0.08) { // 8% chance every minute
+    triggerNewsEvent();
+  }
+}, 60000);
+
+// ============================================
+// PRICE ALERTS SYSTEM
+// ============================================
+function openAlertModal() {
+  const select = document.getElementById('alert-asset');
+  if (!select || !assets) return;
+  
+  select.innerHTML = '<option value="">Select asset...</option>' + 
+    assets.map(a => `<option value="${a.symbol}">${a.symbol} - ${a.name}</option>`).join('');
+  
+  document.getElementById('alert-modal').classList.remove('hidden');
+}
+
+function closeAlertModal() {
+  document.getElementById('alert-modal').classList.add('hidden');
+}
+
+function addPriceAlert() {
+  const symbol = document.getElementById('alert-asset').value;
+  const condition = document.getElementById('alert-condition').value;
+  const price = parseFloat(document.getElementById('alert-price').value);
+  
+  if (!symbol || !price || price <= 0) {
+    showEnhancedNotification('Please fill all fields correctly', 'error');
+    return;
+  }
+  
+  priceAlerts.push({ 
+    symbol, 
+    condition, 
+    price, 
+    triggered: false,
+    createdAt: Date.now()
+  });
+  
+  showEnhancedNotification(`Alert set for ${symbol} ${condition} ${formatPrice(price)}`, 'success', 'ðŸ””');
+  closeAlertModal();
+  renderPriceAlerts();
+  sounds.alert();
+}
+
+function checkPriceAlerts() {
+  if (!assets) return;
+  
+  priceAlerts.forEach(alert => {
+    if (alert.triggered) return;
+    
+    const asset = assets.find(a => a.symbol === alert.symbol);
+    if (!asset) return;
+    
+    const triggered = alert.condition === 'above' ? 
+      asset.price >= alert.price : 
+      asset.price <= alert.price;
+    
+    if (triggered) {
+      alert.triggered = true;
+      sounds.alert();
+      showEnhancedNotification(
+        `ðŸ”” Alert: ${alert.symbol} is ${alert.condition} ${formatPrice(alert.price)}! Current: ${formatPrice(asset.price)}`, 
+        'warning', 
+        'ðŸ””'
+      );
+    }
+  });
+  
+  renderPriceAlerts();
+}
+
+function renderPriceAlerts() {
+  const container = document.getElementById('price-alerts-list');
+  if (!container) return;
+  
+  if (priceAlerts.length === 0) {
+    container.innerHTML = '<div class="text-center text-slate-400 py-4 text-sm">No alerts set</div>';
+    return;
+  }
+  
+  container.innerHTML = priceAlerts.map((alert, index) => {
+    const asset = assets.find(a => a.symbol === alert.symbol);
+    const currentPrice = asset ? formatPrice(asset.price) : 'N/A';
+    
+    return `
+      <div class="glass rounded-xl p-3 flex items-center justify-between ${alert.triggered ? 'opacity-50 bg-green-500/10' : ''}">
+        <div class="flex-1">
+          <div class="font-bold text-sm flex items-center gap-2">
+            ${alert.symbol}
+            ${alert.triggered ? '<span class="text-green-400 text-xs">âœ“ Triggered</span>' : ''}
+          </div>
+          <div class="text-xs text-slate-400 mono">
+            Alert when ${alert.condition} ${formatPrice(alert.price)} â€¢ Current: ${currentPrice}
+          </div>
+        </div>
+        <button onclick="removePriceAlert(${index})" class="text-red-400 hover:text-red-300 text-sm ml-2">âœ•</button>
+      </div>
+    `;
+  }).join('');
+}
+
+function removePriceAlert(index) {
+  priceAlerts.splice(index, 1);
+  renderPriceAlerts();
+  showEnhancedNotification('Alert removed', 'info');
+}
+
+// ============================================
+// STOP LOSS & TAKE PROFIT SYSTEM
+// ============================================
+function checkStopLossTakeProfit() {
+  if (!holdings || !assets) return;
+  
+  holdings.forEach(holding => {
+    const asset = assets.find(a => a.symbol === holding.symbol);
+    if (!asset) return;
+    
+    const currentPrice = asset.price;
+    const buyPrice = holding.buy_price || holding.avgPrice || 0;
+    
+    // Check stop loss (-15%)
+    const stopLossPrice = buyPrice * 0.85;
+    if (currentPrice <= stopLossPrice && buyPrice > 0) {
+      autoCloseTrade(holding, `Stop Loss triggered at ${formatPrice(currentPrice)}`);
+    }
+    
+    // Check take profit (+20%)
+    const takeProfitPrice = buyPrice * 1.20;
+    if (currentPrice >= takeProfitPrice && buyPrice > 0) {
+      autoCloseTrade(holding, `Take Profit reached at ${formatPrice(currentPrice)}`);
+    }
+  });
+}
+
+function autoCloseTrade(holding, reason) {
+  const asset = assets.find(a => a.symbol === holding.symbol);
+  if (!asset) return;
+  
+  const qty = holding.quantity;
+  const price = asset.price;
+  const subtotal = price * qty;
+  const fee = subtotal * 0.002;
+  const total = subtotal - fee;
+  
+  gameState.balance += total;
+  
+  const pl = (price - (holding.buy_price || holding.avgPrice)) * qty;
+  
+  holdings = holdings.filter(h => h.symbol !== holding.symbol);
+  
+  gameState.totalTrades++;
+  if (pl > 0) {
+    gameState.winningTrades++;
+    sounds.profit();
+  } else {
+    sounds.loss();
+  }
+  
+  if (pl > gameState.bestTrade) gameState.bestTrade = pl;
+  
+  gameState.xp += 50;
+  updateXPDisplay();
+  
+  showEnhancedNotification(
+    `${reason} - Sold ${qty.toFixed(4)} ${holding.symbol} (P/L: ${formatCurrency(pl)})`, 
+    pl > 0 ? 'success' : 'error'
+  );
+  
+  updateUI();
+  updatePortfolioDisplay();
+  checkAchievements();
+}
+
+// ============================================
+// ENHANCED XP SYSTEM
+// ============================================
+function updateXPDisplay() {
+  const xpNeeded = gameState.level * 1000;
+  
+  if (gameState.xp >= xpNeeded) {
+    gameState.level++;
+    gameState.xp -= xpNeeded;
+    sounds.levelup();
+    showEnhancedNotification(`ðŸŽ‰ Level Up! You are now level ${gameState.level}`, 'success', 'â­');
+    checkAchievements();
+  }
+  
+  const xpPercent = (gameState.xp / xpNeeded) * 100;
+  
+  const levelEl = document.getElementById('player-level');
+  const xpTextEl = document.getElementById('xp-text');
+  const xpBarEl = document.getElementById('xp-bar');
+  
+  if (levelEl) levelEl.textContent = gameState.level;
+  if (xpTextEl) xpTextEl.textContent = `${gameState.xp}/${xpNeeded} XP`;
+  if (xpBarEl) xpBarEl.style.width = `${xpPercent}%`;
+}
+
+// ============================================
+// OVERRIDE ORIGINAL executeTrade WITH ENHANCEMENTS
+// ============================================
+const originalExecuteTrade = window.executeTrade;
+window.executeTrade = function() {
+  // Call original function
+  if (originalExecuteTrade) {
+    originalExecuteTrade();
+  }
+  
+  // Add sound effects
+  if (tradeType === 'buy') {
+    sounds.buy();
+  } else {
+    sounds.sell();
+  }
+  
+  // Add XP for each trade
+  gameState.xp += 50;
+  updateXPDisplay();
+  
+  // Check achievements after trade
+  setTimeout(() => {
+    checkAchievements();
+  }, 500);
+  
+  // Show enhanced notification
+  showEnhancedNotification(
+    `${tradeType === 'buy' ? 'Bought' : 'Sold'} successfully!`, 
+    'success'
+  );
+};
+
+// ============================================
+// PERIODIC UPDATES
+// ============================================
+// Check price alerts every 3 seconds
+setInterval(() => {
+  checkPriceAlerts();
+  checkStopLossTakeProfit();
+}, 3000);
+
+// Update achievements display every 5 seconds
+setInterval(() => {
+  renderAchievements();
+}, 5000);
+
+// Trigger first news event after 30 seconds
+setTimeout(() => {
+  triggerNewsEvent();
+}, 30000);
+
+// ============================================
+// INITIALIZATION
+// ============================================
+setTimeout(() => {
+  // Auto-load saved game
+  const hasLoadedGame = loadGameState();
+  
+  renderAchievements();
+  renderPriceAlerts();
+  
+  if (hasLoadedGame) {
+    showEnhancedNotification('ðŸŽ® Welcome back! Game loaded from previous session.', 'success', 'ðŸ‘‹');
+  } else {
+    showEnhancedNotification('ðŸš€ Enhanced features loaded! Sound on, achievements active!', 'success', 'âœ¨');
+  }
+}, 1000);
+
+console.log('ðŸŽ® ULTRA REALISTIC Trading Simulator v2.0 loaded with:');
+console.log('  âœ… Sound Effects');
+console.log('  âœ… Achievement System (9 badges)');
+console.log('  âœ… Price Alerts');
+console.log('  âœ… News Events');
+console.log('  âœ… Stop Loss & Take Profit');
+console.log('  âœ… Enhanced Notifications');
+console.log('  âœ… Intraday Patterns (Opening/Closing volatility)');
+console.log('  âœ… Dynamic Spread (Market conditions)');
+console.log('  âœ… Round Number Psychology');
+console.log('  âœ… Flash Crash Events');
+console.log('  âœ… Asset Correlation (Crypto follows BTC, Tech sector moves together)');
+console.log('  âœ… Save/Load System (Auto-save every 60s)');
+console.log('');
+console.log('ðŸ’¾ Auto-save active â€¢ ðŸ“‚ Load from browser storage');
+</script>
+
+</body>
+</html>
